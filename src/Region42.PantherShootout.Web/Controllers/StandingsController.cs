@@ -125,6 +125,19 @@ public class StandingsController : Controller
 		return trimmed;
 	}
 
+	public static string FormatPrintBracketSlotLabel(BracketSlot slot)
+	{
+		return slot switch
+		{
+			BracketSlot.Consolation => "Consolation",
+			BracketSlot.Semifinal1 => "Semifinal 1",
+			BracketSlot.Semifinal2 => "Semifinal 2",
+			BracketSlot.ThirdPlace => "3rd Place",
+			BracketSlot.Championship => "Championship",
+			_ => slot.ToString(),
+		};
+	}
+
 	private readonly ITournamentYearService _tournamentYearService;
 	private readonly IPoolPlayStandingsService _poolPlayStandingsService;
 	private readonly IChampionshipBracketService _bracketService;
@@ -274,6 +287,7 @@ public class StandingsController : Controller
 		}
 
 		var bracketVm = BuildBracketViewModel(
+			ctx.SelectedYear.Year,
 			ctx.SelectedDivision,
 			ctx.BracketResult,
 			ctx.ChampionTeamId,
@@ -428,6 +442,7 @@ public class StandingsController : Controller
 		}
 
 		var isSinglePoolDivision = ctx.PoolStandings.Pools.Count <= 1;
+		var eliminationGames = BuildEliminationPrintGames(ctx);
 		var sheets = new List<PoolPrintSheetViewModel>(ctx.PoolStandings.Pools.Count);
 
 		foreach (var poolResult in ctx.PoolStandings.Pools)
@@ -490,6 +505,7 @@ public class StandingsController : Controller
 				AnyForfeitInScope = poolResult.AnyForfeitInScope,
 				StandingsRows = rows,
 				Games = poolGames,
+				ShowEliminationByDefault = poolResult.IsFinal && eliminationGames.Count > 0,
 				IsHiddenByInitialFilter = isHidden,
 				IsLastVisibleSheet = false,
 			});
@@ -501,6 +517,16 @@ public class StandingsController : Controller
 			lastVisible.IsLastVisibleSheet = true;
 		}
 
+		string? championPrintDisplay = null;
+		if (ctx.ChampionTeamId.HasValue && ctx.TeamsById.TryGetValue(ctx.ChampionTeamId.Value, out var champTeam))
+		{
+			championPrintDisplay = FormatFullTeam(champTeam);
+		}
+
+		var requiresCrossPoolKftm =
+			(ctx.PoolStandings.PoolWinnersStandings?.RequiresKftmTiebreaker ?? false) ||
+			(ctx.PoolStandings.RunnersUpStandings?.RequiresKftmTiebreaker ?? false);
+
 		return new DivisionPrintViewModel
 		{
 			SelectedYear = ctx.SelectedYear,
@@ -510,12 +536,67 @@ public class StandingsController : Controller
 			PsoLeaderDisplay = psoLeaderDisplay,
 			PsoIsFinal = ctx.PsoResult.IsFinal && !ctx.PsoResult.RequiresKftmTiebreaker,
 			HasFourthShootoutRound = ctx.PsoCapAnalysis.HasFourthShootoutRound,
+			BracketPoolPlayFinal = ctx.BracketResult.PoolPlayFinal,
+			RequiresCrossPoolKftmTiebreaker = requiresCrossPoolKftm,
+			ChampionPrintDisplay = championPrintDisplay,
 			PublicDivisionUrl = publicDivisionUrl,
 			PublicDivisionDisplayUrl = QrCodeHelper.FormatDisplayUrl(publicDivisionUrl),
 			QrCodeDataUri = QrCodeHelper.GeneratePngDataUri(publicDivisionUrl),
 			CalculatedAtUtc = ctx.CalculatedAtUtc,
 			PoolSheets = sheets,
+			EliminationGames = eliminationGames,
 		};
+	}
+
+	private static List<EliminationPrintGameViewModel> BuildEliminationPrintGames(LoadedDivisionContext ctx)
+	{
+		if (!ctx.BracketResult.HasBracket || ctx.BracketResult.Games.Count == 0)
+		{
+			return [];
+		}
+
+		var psoByChampGameId = ctx.ShootoutRounds
+			.Where(r => r.ChampionshipGameId.HasValue)
+			.GroupBy(r => r.ChampionshipGameId!.Value)
+			.ToDictionary(g => g.Key, g => g.First());
+
+		return ctx.BracketResult.Games
+			.Select(g =>
+			{
+				var homeTeam = g.HomeTeamId.HasValue ? ctx.TeamsById.GetValueOrDefault(g.HomeTeamId.Value) : null;
+				var awayTeam = g.AwayTeamId.HasValue ? ctx.TeamsById.GetValueOrDefault(g.AwayTeamId.Value) : null;
+				var r4Pso = g.GameId.HasValue ? psoByChampGameId.GetValueOrDefault(g.GameId.Value) : null;
+
+				return new EliminationPrintGameViewModel
+				{
+					GameId = g.GameId,
+					Slot = g.Slot,
+					SlotPrintLabel = FormatPrintBracketSlotLabel(g.Slot),
+					ScheduledDateTime = g.ScheduledDateTime,
+					Location = g.Location,
+					FieldShortLabel = ExtractFieldNumberOrLabel(g.Location),
+					HomeTeamId = g.HomeTeamId,
+					HomeCode = homeTeam?.Code ?? string.Empty,
+					HomePrintName = homeTeam is not null ? FormatPrintTeam(homeTeam) : g.HomeSourceDescription,
+					IsHomeSeeded = homeTeam is not null,
+					AwayTeamId = g.AwayTeamId,
+					AwayCode = awayTeam?.Code ?? string.Empty,
+					AwayPrintName = awayTeam is not null ? FormatPrintTeam(awayTeam) : g.AwaySourceDescription,
+					IsAwaySeeded = awayTeam is not null,
+					HomeGoals = g.HomeGoals,
+					AwayGoals = g.AwayGoals,
+					HomeKftmPkGoals = g.HomePkGoals,
+					AwayKftmPkGoals = g.AwayPkGoals,
+					IsForfeit = g.IsForfeit,
+					WinnerTeamId = g.WinnerTeamId,
+					HomePkGoals = r4Pso?.HomePkGoals,
+					AwayPkGoals = r4Pso?.AwayPkGoals,
+					HasPairedRound4Pso = r4Pso is not null,
+					HomePsoDoesNotCount = r4Pso is not null && ctx.PsoCapAnalysis.IsTeamExcludedInRound(r4Pso.Round, g.HomeTeamId),
+					AwayPsoDoesNotCount = r4Pso is not null && ctx.PsoCapAnalysis.IsTeamExcludedInRound(r4Pso.Round, g.AwayTeamId),
+				};
+			})
+			.ToList();
 	}
 
 	private static HashSet<int> DetermineAdvancingTeamIds(
@@ -662,6 +743,7 @@ public class StandingsController : Controller
 	}
 
 	private static ChampionshipBracketSectionViewModel BuildBracketViewModel(
+		int year,
 		DivisionSummaryDto division,
 		ChampionshipBracketResult bracketResult,
 		int? championTeamId,
@@ -679,6 +761,11 @@ public class StandingsController : Controller
 		{
 			championDisplay = FormatFullTeam(champTeam);
 		}
+
+		var topology = GetBracketTopology(division.Size);
+		var printBracketUrl = topology != BracketTopologyKind.NoneChampionBannerOnly
+			? $"/standings/{year}/{division.DivisionKey}/print"
+			: null;
 
 		var matches = bracketResult.Games
 			.Select(g =>
@@ -721,10 +808,11 @@ public class StandingsController : Controller
 		{
 			DivisionName = division.Name,
 			Size = division.Size,
-			Topology = GetBracketTopology(division.Size),
+			Topology = topology,
 			PoolPlayFinal = bracketResult.PoolPlayFinal,
 			ChampionTeamId = championTeamId,
 			ChampionTeamDisplay = championDisplay,
+			PrintBracketUrl = printBracketUrl,
 			Matches = matches,
 		};
 	}

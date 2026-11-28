@@ -205,6 +205,8 @@ public class ChampionshipBracketSectionViewModel
 
 	public string? ChampionTeamDisplay { get; set; }
 
+	public string? PrintBracketUrl { get; set; }
+
 	public List<BracketMatchCardViewModel> Matches { get; set; } = new();
 }
 
@@ -319,9 +321,79 @@ public class PoolPrintSheetViewModel
 
 	public List<GameScheduleCardItemViewModel> Games { get; set; } = new();
 
+	public bool ShowEliminationByDefault { get; set; }
+
 	public bool IsHiddenByInitialFilter { get; set; }
 
 	public bool IsLastVisibleSheet { get; set; }
+}
+
+public class EliminationPrintGameViewModel
+{
+	public int? GameId { get; set; }
+
+	public BracketSlot Slot { get; set; }
+
+	public string SlotPrintLabel { get; set; } = string.Empty;
+
+	public DateTime? ScheduledDateTime { get; set; }
+
+	public string Location { get; set; } = string.Empty;
+
+	public string FieldShortLabel { get; set; } = string.Empty;
+
+	public int? HomeTeamId { get; set; }
+
+	public string HomeCode { get; set; } = string.Empty;
+
+	public string HomePrintName { get; set; } = string.Empty;
+
+	public bool IsHomeSeeded { get; set; }
+
+	public int? AwayTeamId { get; set; }
+
+	public string AwayCode { get; set; } = string.Empty;
+
+	public string AwayPrintName { get; set; } = string.Empty;
+
+	public bool IsAwaySeeded { get; set; }
+
+	public int? HomeGoals { get; set; }
+
+	public int? AwayGoals { get; set; }
+
+	public int? HomeKftmPkGoals { get; set; }
+
+	public int? AwayKftmPkGoals { get; set; }
+
+	public bool IsForfeit { get; set; }
+
+	public int? WinnerTeamId { get; set; }
+
+	public int? HomePkGoals { get; set; }
+
+	public int? AwayPkGoals { get; set; }
+
+	public bool HasPairedRound4Pso { get; set; }
+
+	public bool HomePsoDoesNotCount { get; set; }
+
+	public bool AwayPsoDoesNotCount { get; set; }
+
+	public string? NonCountingPsoTeamCode =>
+		HomePsoDoesNotCount ? HomeCode : (AwayPsoDoesNotCount ? AwayCode : null);
+
+	public bool HasScore => HomeGoals.HasValue && AwayGoals.HasValue;
+
+	public bool HasKftmScore => HomeKftmPkGoals.HasValue && AwayKftmPkGoals.HasValue;
+
+	public bool HasPsoScore => HomePkGoals.HasValue && AwayPkGoals.HasValue;
+
+	public bool IsHomeWinner => WinnerTeamId.HasValue && HomeTeamId.HasValue && WinnerTeamId == HomeTeamId;
+
+	public bool IsAwayWinner => WinnerTeamId.HasValue && AwayTeamId.HasValue && WinnerTeamId == AwayTeamId;
+
+	public bool IsChampionshipSlot => Slot == BracketSlot.Championship;
 }
 
 public class DivisionPrintViewModel
@@ -340,6 +412,12 @@ public class DivisionPrintViewModel
 
 	public bool HasFourthShootoutRound { get; set; }
 
+	public bool BracketPoolPlayFinal { get; set; }
+
+	public bool RequiresCrossPoolKftmTiebreaker { get; set; }
+
+	public string? ChampionPrintDisplay { get; set; }
+
 	public string PublicDivisionUrl { get; set; } = string.Empty;
 
 	public string PublicDivisionDisplayUrl { get; set; } = string.Empty;
@@ -349,4 +427,18 @@ public class DivisionPrintViewModel
 	public DateTime? CalculatedAtUtc { get; set; }
 
 	public List<PoolPrintSheetViewModel> PoolSheets { get; set; } = new();
+
+	public List<EliminationPrintGameViewModel> EliminationGames { get; set; } = new();
+
+	public bool HasEliminationGames => EliminationGames.Count > 0;
+
+	public bool HasEliminationPso => EliminationGames.Any(g => g.HasPairedRound4Pso);
+
+	public bool IsBracketFinal => HasEliminationGames && EliminationGames.All(g => g.WinnerTeamId.HasValue);
+
+	public bool AllPoolsShowEliminationByDefault =>
+		HasEliminationGames && PoolSheets.Count > 0 && PoolSheets.All(s => s.ShowEliminationByDefault);
+
+	public bool AllPoolsShowPoolGamesByDefault =>
+		!HasEliminationGames || PoolSheets.All(s => !s.ShowEliminationByDefault);
 }

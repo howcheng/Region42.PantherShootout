@@ -3,6 +3,7 @@
 	"use strict";
 
 	const ALL_POOLS_VALUE = "all";
+	const SECTION_MODE_ELIMINATION = "elimination";
 	const HIDDEN_CLASS = "d-none";
 	const LAST_SHEET_CLASS = "is-last-sheet";
 
@@ -20,6 +21,11 @@
 		const filterButtons = document.querySelectorAll(".print-pool-filter-btn");
 		filterButtons.forEach(function (btn) {
 			btn.addEventListener("click", handlePoolFilterClick);
+		});
+
+		const sectionModeButtons = document.querySelectorAll(".print-section-mode-btn");
+		sectionModeButtons.forEach(function (btn) {
+			btn.addEventListener("click", handleSectionModeClick);
 		});
 
 		formatLocalTimestamps();
@@ -121,6 +127,36 @@
 		}
 
 		globalThis.history.replaceState(null, "", url.toString());
+	}
+
+	function handleSectionModeClick(event) {
+		const clickedBtn = event.currentTarget;
+		const mode = clickedBtn.getAttribute("data-section-mode") || "";
+		if (mode) {
+			applySectionMode(mode);
+		}
+	}
+
+	function applySectionMode(selectedMode) {
+		const showElimination = selectedMode.toLowerCase() === SECTION_MODE_ELIMINATION;
+		const sectionModeButtons = document.querySelectorAll(".print-section-mode-btn");
+		sectionModeButtons.forEach(function (btn) {
+			const btnMode = (btn.getAttribute("data-section-mode") || "").toLowerCase();
+			const isActive = btnMode === selectedMode.toLowerCase();
+			btn.classList.toggle("btn-dark", isActive);
+			btn.classList.toggle("btn-outline-dark", !isActive);
+			btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+		});
+
+		const poolGameSections = document.querySelectorAll(".js-sheet-pool-games");
+		poolGameSections.forEach(function (el) {
+			el.classList.toggle(HIDDEN_CLASS, showElimination);
+		});
+
+		const elimGameSections = document.querySelectorAll(".js-sheet-elim-games");
+		elimGameSections.forEach(function (el) {
+			el.classList.toggle(HIDDEN_CLASS, !showElimination);
+		});
 	}
 
 	function formatLocalTimestamps() {

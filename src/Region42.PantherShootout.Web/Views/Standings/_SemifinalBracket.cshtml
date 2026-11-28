@@ -13,10 +13,20 @@
 		<h3 class="h6 mb-0 fw-bold">
 			<i class="bi bi-diagram-3-fill text-primary me-1" aria-hidden="true"></i>Championship Bracket (6-Team Semifinals &amp; Finals)
 		</h3>
-		@if (!Model.PoolPlayFinal)
-		{
-			<span class="badge bg-secondary-subtle text-secondary-emphasis">Seeds Pending Pool Play</span>
-		}
+		<div class="d-flex align-items-center gap-2">
+			@if (!Model.PoolPlayFinal)
+			{
+				<span class="badge bg-secondary-subtle text-secondary-emphasis">Seeds Pending Pool Play</span>
+			}
+			@if (!string.IsNullOrWhiteSpace(Model.PrintBracketUrl))
+			{
+				<a href="@Model.PrintBracketUrl"
+				   class="btn btn-sm btn-outline-secondary py-0 px-2"
+				   title="Print Standings &amp; Bracket">
+					<i class="bi bi-printer me-1" aria-hidden="true"></i>Print
+				</a>
+			}
+		</div>
 	</div>
 	<div class="card-body">
 		@if (!string.IsNullOrWhiteSpace(Model.ChampionTeamDisplay))

@@ -131,6 +131,9 @@ public class StandingsControllerTests
 		var model = Assert.IsType<DivisionStandingsViewModel>(view.Model);
 		Assert.Equal(expectedTopology, model.Bracket.Topology);
 		Assert.Equal(
+			expectedTopology == BracketTopologyKind.NoneChampionBannerOnly ? null : "/standings/2025/10u-girls/print",
+			model.Bracket.PrintBracketUrl);
+		Assert.Equal(
 			size is DivisionSize.Five or DivisionSize.Six or DivisionSize.Ten,
 			model.Pso.HasFourthShootoutRound);
 
@@ -534,6 +537,8 @@ public class StandingsControllerTests
 		Assert.Equal(3, sheetC.Games[0].AwayPkGoals);
 		Assert.False(sheetC.Games[1].HasPairedShootoutRound);
 		Assert.True(model.HasFourthShootoutRound);
+		Assert.False(model.HasEliminationGames);
+		Assert.All(model.PoolSheets, s => Assert.False(s.ShowEliminationByDefault));
 	}
 
 	[Fact]
@@ -641,5 +646,229 @@ public class StandingsControllerTests
 		var r4PrintGame = Assert.Single(printModel.PoolSheets).Games.Single(g => g.Round == 4);
 		Assert.True(r4PrintGame.HomePsoDoesNotCount);
 		Assert.Equal("A1", r4PrintGame.NonCountingPsoTeamCode);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task Print_WhenBracketDivisionPoolPlayInProgressVsFinal_SwapsPoolGamesWithEliminationBracket(bool poolPlayFinal)
+	{
+		var yearDto = new TournamentYearDto { Id = 1, Year = 2026, Name = "2026 Panther Shootout" };
+		var divDto = new DivisionSummaryDto
+		{
+			Id = 50,
+			TournamentYearId = 1,
+			Year = 2026,
+			DivisionKey = "14u-boys",
+			ShortCode = "14UB",
+			Name = "14U Boys",
+			Size = DivisionSize.Six,
+			PoolCount = 2,
+			TeamCount = 6,
+		};
+
+		var yearService = new Mock<ITournamentYearService>(MockBehavior.Strict);
+		yearService.Setup(s => s.GetAllYearsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([yearDto]);
+		yearService.Setup(s => s.GetDivisionsForYearAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync([divDto]);
+
+		var poolA = new Pool { Id = 51, DivisionId = 50, Name = "A" };
+		var poolB = new Pool { Id = 52, DivisionId = 50, Name = "B" };
+		var a1 = new Team { Id = 201, PoolId = 51, Pool = poolA, TeamNumber = 1, RegionNumber = 9, RegionName = "Thousand Oaks", CoachName = "Mallord" };
+		var a2 = new Team { Id = 202, PoolId = 51, Pool = poolA, TeamNumber = 2, RegionNumber = 42, RegionName = "Newbury Park", CoachName = "Oakman" };
+		var a3 = new Team { Id = 203, PoolId = 51, Pool = poolA, TeamNumber = 3, RegionNumber = 2, RegionName = "Arcadia", CoachName = "Wymar" };
+		var b1 = new Team { Id = 204, PoolId = 52, Pool = poolB, TeamNumber = 1, RegionNumber = 9, RegionName = "Thousand Oaks", CoachName = "Furniss" };
+		var b2 = new Team { Id = 205, PoolId = 52, Pool = poolB, TeamNumber = 2, RegionNumber = 42, RegionName = "Newbury Park", CoachName = "Cassaro" };
+		var b3 = new Team { Id = 206, PoolId = 52, Pool = poolB, TeamNumber = 3, RegionNumber = 20, RegionName = "Santa Monica", CoachName = "Cruz" };
+
+		var poolService = new Mock<IPoolPlayStandingsService>(MockBehavior.Strict);
+		poolService.Setup(p => p.CalculateForDivisionAsync(50, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new DivisionPoolPlayStandingsResult
+			{
+				DivisionId = 50,
+				DivisionName = "14U Boys",
+				AllPoolsFinal = poolPlayFinal,
+				Pools =
+				[
+					new PoolPlayStandingsResult
+					{
+						PoolId = 51,
+						PoolName = "A",
+						IsFinal = poolPlayFinal,
+						Standings =
+						[
+							new PoolPlayStandingDto { Rank = 1, TeamId = 201, TeamDesignation = "A1", RegionNumber = 9, CoachName = "Mallord", TeamName = "Thousand Oaks: Mallord" },
+							new PoolPlayStandingDto { Rank = 2, TeamId = 202, TeamDesignation = "A2", RegionNumber = 42, CoachName = "Oakman", TeamName = "Newbury Park: Oakman" },
+							new PoolPlayStandingDto { Rank = 3, TeamId = 203, TeamDesignation = "A3", RegionNumber = 2, CoachName = "Wymar", TeamName = "Arcadia: Wymar" },
+						],
+					},
+					new PoolPlayStandingsResult
+					{
+						PoolId = 52,
+						PoolName = "B",
+						IsFinal = poolPlayFinal,
+						Standings =
+						[
+							new PoolPlayStandingDto { Rank = 1, TeamId = 204, TeamDesignation = "B1", RegionNumber = 9, CoachName = "Furniss", TeamName = "Thousand Oaks: Furniss" },
+							new PoolPlayStandingDto { Rank = 2, TeamId = 205, TeamDesignation = "B2", RegionNumber = 42, CoachName = "Cassaro", TeamName = "Newbury Park: Cassaro" },
+							new PoolPlayStandingDto { Rank = 3, TeamId = 206, TeamDesignation = "B3", RegionNumber = 20, CoachName = "Cruz", TeamName = "Santa Monica: Cruz" },
+						],
+					},
+				],
+			});
+
+		var bracketGames = new List<ChampionshipGameDto>
+		{
+			new()
+			{
+				GameId = 901,
+				Slot = BracketSlot.Consolation,
+				Location = "Field 3",
+				HomeSourceDescription = "Pool A 3rd place",
+				AwaySourceDescription = "Pool B 3rd place",
+				HomeTeamId = poolPlayFinal ? 203 : null,
+				AwayTeamId = poolPlayFinal ? 206 : null,
+				HomeGoals = poolPlayFinal ? 1 : null,
+				AwayGoals = poolPlayFinal ? 0 : null,
+				WinnerTeamId = poolPlayFinal ? 203 : null,
+			},
+			new()
+			{
+				GameId = 902,
+				Slot = BracketSlot.Semifinal1,
+				Location = "Field 1",
+				HomeSourceDescription = "Pool A 1st place",
+				AwaySourceDescription = "Pool B 2nd place",
+				HomeTeamId = poolPlayFinal ? 201 : null,
+				AwayTeamId = poolPlayFinal ? 205 : null,
+				HomeGoals = poolPlayFinal ? 2 : null,
+				AwayGoals = poolPlayFinal ? 1 : null,
+				WinnerTeamId = poolPlayFinal ? 201 : null,
+			},
+			new()
+			{
+				GameId = 903,
+				Slot = BracketSlot.Semifinal2,
+				Location = "Field 2",
+				HomeSourceDescription = "Pool B 1st place",
+				AwaySourceDescription = "Pool A 2nd place",
+				HomeTeamId = poolPlayFinal ? 204 : null,
+				AwayTeamId = poolPlayFinal ? 202 : null,
+				HomeGoals = poolPlayFinal ? 1 : null,
+				AwayGoals = poolPlayFinal ? 1 : null,
+				HomePkGoals = poolPlayFinal ? 4 : null,
+				AwayPkGoals = poolPlayFinal ? 3 : null,
+				WinnerTeamId = poolPlayFinal ? 204 : null,
+			},
+			new()
+			{
+				GameId = 904,
+				Slot = BracketSlot.ThirdPlace,
+				Location = "Field 2",
+				HomeSourceDescription = "Loser Semifinal 1",
+				AwaySourceDescription = "Loser Semifinal 2",
+				HomeTeamId = poolPlayFinal ? 205 : null,
+				AwayTeamId = poolPlayFinal ? 202 : null,
+				HomeGoals = poolPlayFinal ? 0 : null,
+				AwayGoals = poolPlayFinal ? 2 : null,
+				WinnerTeamId = poolPlayFinal ? 202 : null,
+			},
+			new()
+			{
+				GameId = 905,
+				Slot = BracketSlot.Championship,
+				Location = "Field 1",
+				HomeSourceDescription = "Winner Semifinal 1",
+				AwaySourceDescription = "Winner Semifinal 2",
+				HomeTeamId = poolPlayFinal ? 201 : null,
+				AwayTeamId = poolPlayFinal ? 204 : null,
+				HomeGoals = poolPlayFinal ? 3 : null,
+				AwayGoals = poolPlayFinal ? 1 : null,
+				WinnerTeamId = poolPlayFinal ? 201 : null,
+			},
+		};
+
+		var bracketService = new Mock<IChampionshipBracketService>(MockBehavior.Strict);
+		bracketService.Setup(b => b.SeedAndProgressAsync(50, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new ChampionshipBracketResult
+			{
+				DivisionId = 50,
+				DivisionName = "14U Boys",
+				Size = DivisionSize.Six,
+				HasBracket = true,
+				PoolPlayFinal = poolPlayFinal,
+				ChampionTeamId = poolPlayFinal ? 201 : null,
+				Games = bracketGames,
+			});
+
+		var psoService = new Mock<IPsoStandingsService>(MockBehavior.Strict);
+		psoService.Setup(p => p.CalculateForDivisionAsync(50, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new PsoStandingsResult { DivisionId = 50, DivisionName = "14U Boys" });
+
+		var round4Shootouts = new List<ShootoutRound>
+		{
+			new() { Id = 951, DivisionId = 50, Round = 4, ChampionshipGameId = 901 },
+			new() { Id = 952, DivisionId = 50, Round = 4, ChampionshipGameId = 902, HomeTeamId = poolPlayFinal ? 201 : null, AwayTeamId = poolPlayFinal ? 205 : null, HomePkGoals = poolPlayFinal ? 5 : null, AwayPkGoals = poolPlayFinal ? 4 : null },
+			new() { Id = 953, DivisionId = 50, Round = 4, ChampionshipGameId = 903 },
+		};
+
+		var dataContext = new Mock<ITournamentDataContext>(MockBehavior.Strict);
+		dataContext.Setup(c => c.LoadDivisionDataAsync(50, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+		dataContext.SetupGet(c => c.Teams).Returns([a1, a2, a3, b1, b2, b3]);
+		dataContext.SetupGet(c => c.Pools).Returns([poolA, poolB]);
+		dataContext.SetupGet(c => c.PoolPlayGames).Returns([]);
+		dataContext.SetupGet(c => c.ShootoutRounds).Returns(round4Shootouts);
+		dataContext.Setup(c => c.GetStandingsForDivision(50)).Returns((DivisionStandingsSnapshotDocument?)null);
+
+		var controller = new StandingsController(
+			yearService.Object,
+			poolService.Object,
+			bracketService.Object,
+			psoService.Object,
+			dataContext.Object)
+		{
+			ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+		};
+
+		var view = Assert.IsType<ViewResult>(await controller.Print(2026, "14u-boys"));
+		var model = Assert.IsType<DivisionPrintViewModel>(view.Model);
+
+		Assert.True(model.HasEliminationGames);
+		Assert.True(model.HasEliminationPso);
+		Assert.Equal(5, model.EliminationGames.Count);
+		Assert.Equal(!poolPlayFinal, model.AllPoolsShowPoolGamesByDefault);
+		Assert.Equal(poolPlayFinal, model.AllPoolsShowEliminationByDefault);
+		Assert.All(model.PoolSheets, s => Assert.Equal(poolPlayFinal, s.ShowEliminationByDefault));
+
+		var sf1 = model.EliminationGames.Single(g => g.Slot == BracketSlot.Semifinal1);
+		var sf2 = model.EliminationGames.Single(g => g.Slot == BracketSlot.Semifinal2);
+		var champ = model.EliminationGames.Single(g => g.Slot == BracketSlot.Championship);
+		Assert.Equal("Semifinal 1", sf1.SlotPrintLabel);
+		Assert.Equal("Championship", champ.SlotPrintLabel);
+		Assert.Equal("1", sf1.FieldShortLabel);
+		Assert.True(sf1.HasPairedRound4Pso);
+		Assert.False(champ.HasPairedRound4Pso);
+
+		if (!poolPlayFinal)
+		{
+			Assert.False(sf1.IsHomeSeeded);
+			Assert.Equal("Pool A 1st place", sf1.HomePrintName);
+			Assert.Equal("Winner Semifinal 1", champ.HomePrintName);
+			Assert.False(model.IsBracketFinal);
+			Assert.Null(model.ChampionPrintDisplay);
+		}
+		else
+		{
+			Assert.True(sf1.IsHomeSeeded);
+			Assert.Equal("A1: Mallord (9)", sf1.HomePrintName);
+			Assert.True(sf1.HasPsoScore);
+			Assert.Equal(5, sf1.HomePkGoals);
+			Assert.Equal(4, sf1.AwayPkGoals);
+			Assert.True(sf2.HasKftmScore);
+			Assert.Equal(4, sf2.HomeKftmPkGoals);
+			Assert.Equal(3, sf2.AwayKftmPkGoals);
+			Assert.True(champ.IsHomeWinner);
+			Assert.True(model.IsBracketFinal);
+			Assert.Equal("A1 Thousand Oaks: Mallord", model.ChampionPrintDisplay);
+		}
 	}
 }
