@@ -46,6 +46,16 @@ public class ChampionshipGameDto
 
 	public int? AwayGoals { get; set; }
 
+	/// <summary>
+	/// Kicks-from-the-mark PK goals when regulation ended in a draw.
+	/// </summary>
+	public int? HomePkGoals { get; set; }
+
+	/// <summary>
+	/// Kicks-from-the-mark PK goals when regulation ended in a draw.
+	/// </summary>
+	public int? AwayPkGoals { get; set; }
+
 	public bool IsForfeit { get; set; }
 
 	public int? WinnerTeamId { get; set; }
@@ -55,6 +65,14 @@ public class ChampionshipGameDto
 	public bool IsComplete => HomeGoals is not null && AwayGoals is not null;
 
 	public bool HasDeterminedWinner => WinnerTeamId is not null;
+
+	public bool DecidedByKftm =>
+		HomeGoals is not null &&
+		AwayGoals is not null &&
+		HomeGoals == AwayGoals &&
+		HomePkGoals is not null &&
+		AwayPkGoals is not null &&
+		HomePkGoals != AwayPkGoals;
 }
 
 /// <summary>

@@ -31,6 +31,10 @@ Both are registered in `AddApplication()`.
 ### Championship (`SaveChampionshipScoreAsync`)
 - Requires both `HomeTeamId` and `AwayTeamId` already seeded.
 - Same goal-pair and forfeit rules as pool play (no cards on championship games).
+- **KFTM (kicks from the mark)**: when regulation goals are tied, optional `HomePkGoals` /
+  `AwayPkGoals` on the championship game decide the winner. Both PK sides must be set or both
+  cleared; if set, they must be unequal. When regulation is not a draw, any submitted PK values
+  are cleared. These fields are independent of PSO Round 4 PK scores.
 - Same optional `NewScheduledDateTime` / `NewLocation` in-place schedule updates as pool play.
   Batch saves also allow schedule-only updates on **unseeded** bracket games (scores are still rejected until seeded).
 

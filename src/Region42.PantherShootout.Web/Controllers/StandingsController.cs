@@ -704,6 +704,8 @@ public class StandingsController : Controller
 					IsAwaySeeded = awayTeam is not null,
 					HomeGoals = g.HomeGoals,
 					AwayGoals = g.AwayGoals,
+					HomeKftmPkGoals = g.HomePkGoals,
+					AwayKftmPkGoals = g.AwayPkGoals,
 					IsForfeit = g.IsForfeit,
 					WinnerTeamId = g.WinnerTeamId,
 					HomePkGoals = r4Pso?.HomePkGoals,

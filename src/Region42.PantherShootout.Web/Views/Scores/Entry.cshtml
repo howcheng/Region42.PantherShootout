@@ -454,6 +454,41 @@ else
 									</div>
 								</div>
 
+								<div class="kftm-inline-band champ-kftm-group mt-2 @(champ.ShowKftmInputs ? "" : "d-none")"
+									 data-kftm-label="KFTM (@champ.SlotLabel)">
+									<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+										<span class="badge bg-secondary-subtle text-secondary-emphasis">
+											<i class="bi bi-crosshair me-1" aria-hidden="true"></i>KFTM (tied game)
+										</span>
+										<div class="d-flex align-items-center gap-2">
+											<label class="small fw-semibold" for="champKftmHome_@c">Home PK</label>
+											<input type="number"
+												   id="champKftmHome_@c"
+												   name="ChampionshipScores[@c].HomePkGoals"
+												   value="@champ.HomeKftmPkGoals"
+												   min="0"
+												   max="99"
+												   inputmode="numeric"
+												   disabled="@(!champ.IsSeeded)"
+												   class="form-control form-control-sm score-num-input home-kftm-pk-input" />
+											<span class="fw-bold">&ndash;</span>
+											<input type="number"
+												   id="champKftmAway_@c"
+												   name="ChampionshipScores[@c].AwayPkGoals"
+												   value="@champ.AwayKftmPkGoals"
+												   min="0"
+												   max="99"
+												   inputmode="numeric"
+												   disabled="@(!champ.IsSeeded)"
+												   class="form-control form-control-sm score-num-input away-kftm-pk-input" />
+											<label class="small fw-semibold" for="champKftmAway_@c">Away PK</label>
+										</div>
+									</div>
+									<div class="small text-muted mt-1">
+										Regulation is tied — enter kicks-from-the-mark to determine the winner.
+									</div>
+								</div>
+
 								@if (champ.PairedRound4ShootoutId.HasValue)
 								{
 									var r4PsoIdx = psoIndex++;
@@ -521,7 +556,7 @@ else
 		@if (Model.HasChampionshipBracket)
 		{
 			<div class="tab-pane fade @(isBracketActive ? "show active" : "")" id="scores-pane-bracket" role="tabpanel" aria-labelledby="scores-tab-bracket">
-				<form method="post" asp-action="SaveBatch">
+				<form method="post" asp-action="SaveBatch" id="divisionBracketScoresForm">
 					<input type="hidden" name="Year" value="@Model.SelectedYear.Year" />
 					<input type="hidden" name="DivisionKey" value="@Model.SelectedDivision.DivisionKey" />
 					<input type="hidden" name="DivisionId" value="@Model.SelectedDivision.Id" />
@@ -533,7 +568,8 @@ else
 					@for (var c = 0; c < Model.ChampionshipCards.Count; c++)
 					{
 						var champ = Model.ChampionshipCards[c];
-						<div class="score-entry-card bracket-card @(champ.IsSeeded ? "" : "unseeded")">
+						<div class="score-entry-card bracket-card champ-score-card @(champ.IsSeeded ? "" : "unseeded")"
+							 data-match-label="@champ.SlotLabel">
 							<input type="hidden" name="ChampionshipScores[@c].GameId" value="@champ.GameId" />
 							<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
 								<span class="badge @(champ.Slot == BracketSlot.Championship ? "bg-warning text-dark" : "bg-success")">
@@ -591,7 +627,7 @@ else
 											   max="99"
 											   inputmode="numeric"
 											   disabled="@(!champ.IsSeeded)"
-											   class="form-control score-num-input"
+											   class="form-control score-num-input home-goals-input"
 											   aria-label="@champ.SlotLabel Home Goals" />
 										<span class="fw-bold">&ndash;</span>
 										<input type="number"
@@ -601,11 +637,11 @@ else
 											   max="99"
 											   inputmode="numeric"
 											   disabled="@(!champ.IsSeeded)"
-											   class="form-control score-num-input"
+											   class="form-control score-num-input away-goals-input"
 											   aria-label="@champ.SlotLabel Away Goals" />
 									</div>
 									<div class="form-check d-flex justify-content-center align-items-center gap-1 mt-1">
-										<input class="form-check-input"
+										<input class="form-check-input forfeit-checkbox"
 											   type="checkbox"
 											   id="bracketTabForfeit_@c"
 											   name="ChampionshipScores[@c].IsForfeit"
@@ -616,6 +652,41 @@ else
 									</div>
 								</div>
 								<div class="col-12 col-md-4 text-md-end fw-semibold">@champ.AwayDisplay</div>
+							</div>
+
+							<div class="kftm-inline-band champ-kftm-group mt-2 @(champ.ShowKftmInputs ? "" : "d-none")"
+								 data-kftm-label="KFTM (@champ.SlotLabel)">
+								<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+									<span class="badge bg-secondary-subtle text-secondary-emphasis">
+										<i class="bi bi-crosshair me-1" aria-hidden="true"></i>KFTM (tied game)
+									</span>
+									<div class="d-flex align-items-center gap-2">
+										<label class="small fw-semibold" for="bracketKftmHome_@c">Home PK</label>
+										<input type="number"
+											   id="bracketKftmHome_@c"
+											   name="ChampionshipScores[@c].HomePkGoals"
+											   value="@champ.HomeKftmPkGoals"
+											   min="0"
+											   max="99"
+											   inputmode="numeric"
+											   disabled="@(!champ.IsSeeded)"
+											   class="form-control form-control-sm score-num-input home-kftm-pk-input" />
+										<span class="fw-bold">&ndash;</span>
+										<input type="number"
+											   id="bracketKftmAway_@c"
+											   name="ChampionshipScores[@c].AwayPkGoals"
+											   value="@champ.AwayKftmPkGoals"
+											   min="0"
+											   max="99"
+											   inputmode="numeric"
+											   disabled="@(!champ.IsSeeded)"
+											   class="form-control form-control-sm score-num-input away-kftm-pk-input" />
+										<label class="small fw-semibold" for="bracketKftmAway_@c">Away PK</label>
+									</div>
+								</div>
+								<div class="small text-muted mt-1">
+									Regulation is tied — enter kicks-from-the-mark to determine the winner.
+								</div>
 							</div>
 
 							@if (champ.PairedRound4ShootoutId.HasValue)

@@ -44,6 +44,7 @@ public class ScoreEntryService : IScoreEntryService
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(update.GameId);
 		ValidateForfeitScore(update.IsForfeit, update.HomeGoals, update.AwayGoals);
 		ValidateGoalPair(update.HomeGoals, update.AwayGoals);
+		NormalizeAndValidateChampionshipPkGoals(update);
 		return SaveChampionshipScoreInternalAsync(update, cancellationToken);
 	}
 
@@ -115,6 +116,7 @@ public class ScoreEntryService : IScoreEntryService
 			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(champItem.GameId);
 			ValidateForfeitScore(champItem.IsForfeit, champItem.HomeGoals, champItem.AwayGoals);
 			ValidateGoalPair(champItem.HomeGoals, champItem.AwayGoals);
+			NormalizeAndValidateChampionshipPkGoals(champItem);
 		}
 
 		foreach (var psoItem in batch.PsoScores ?? [])
@@ -169,6 +171,8 @@ public class ScoreEntryService : IScoreEntryService
 
 		game.HomeGoals = update.HomeGoals;
 		game.AwayGoals = update.AwayGoals;
+		game.HomePkGoals = update.HomePkGoals;
+		game.AwayPkGoals = update.AwayPkGoals;
 		game.IsForfeit = update.IsForfeit;
 		ApplyScheduleUpdate(game, update.NewScheduledDateTime, update.NewLocation);
 
@@ -334,7 +338,11 @@ public class ScoreEntryService : IScoreEntryService
 
 			if (game.HomeTeamId is null || game.AwayTeamId is null)
 			{
-				if (champUpdate.HomeGoals is null && champUpdate.AwayGoals is null && !champUpdate.IsForfeit)
+				if (champUpdate.HomeGoals is null &&
+					champUpdate.AwayGoals is null &&
+					champUpdate.HomePkGoals is null &&
+					champUpdate.AwayPkGoals is null &&
+					!champUpdate.IsForfeit)
 				{
 					// Unseeded bracket games can still be rescheduled (field/time moves).
 					if (ApplyScheduleUpdate(game, champUpdate.NewScheduledDateTime, champUpdate.NewLocation))
@@ -353,6 +361,8 @@ public class ScoreEntryService : IScoreEntryService
 			{
 				game.HomeGoals = champUpdate.HomeGoals;
 				game.AwayGoals = champUpdate.AwayGoals;
+				game.HomePkGoals = champUpdate.HomePkGoals;
+				game.AwayPkGoals = champUpdate.AwayPkGoals;
 				game.IsForfeit = champUpdate.IsForfeit;
 				ApplyScheduleUpdate(game, champUpdate.NewScheduledDateTime, champUpdate.NewLocation);
 
@@ -411,6 +421,8 @@ public class ScoreEntryService : IScoreEntryService
 	{
 		return game.HomeGoals != update.HomeGoals ||
 			game.AwayGoals != update.AwayGoals ||
+			game.HomePkGoals != update.HomePkGoals ||
+			game.AwayPkGoals != update.AwayPkGoals ||
 			game.IsForfeit != update.IsForfeit ||
 			HasScheduleChanges(game.ScheduledDateTime, game.Location, update.NewScheduledDateTime, update.NewLocation);
 	}
@@ -591,6 +603,37 @@ public class ScoreEntryService : IScoreEntryService
 		if (home < 0 || away < 0)
 		{
 			throw new ArgumentOutOfRangeException(nameof(home), "Scores cannot be negative.");
+		}
+	}
+
+	/// <summary>
+	/// Clears KFTM PK goals when regulation is not a draw; when tied, requires a decisive (unequal) PK pair if either side is entered.
+	/// </summary>
+	private static void NormalizeAndValidateChampionshipPkGoals(ChampionshipScoreUpdateDto update)
+	{
+		ValidateGoalPair(update.HomePkGoals, update.AwayPkGoals);
+
+		var isRegulationDraw =
+			update.HomeGoals is not null &&
+			update.AwayGoals is not null &&
+			update.HomeGoals == update.AwayGoals;
+
+		if (!isRegulationDraw)
+		{
+			update.HomePkGoals = null;
+			update.AwayPkGoals = null;
+			return;
+		}
+
+		if (update.HomePkGoals is null || update.AwayPkGoals is null)
+		{
+			return;
+		}
+
+		if (update.HomePkGoals == update.AwayPkGoals)
+		{
+			throw new ArgumentException(
+				"Championship KFTM (kicks from the mark) must produce a winner; PK scores cannot be tied.");
 		}
 	}
 

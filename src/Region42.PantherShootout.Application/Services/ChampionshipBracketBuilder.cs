@@ -368,6 +368,8 @@ public static class ChampionshipBracketBuilder
 			AwayTeamId = game.AwayTeamId,
 			HomeGoals = game.HomeGoals,
 			AwayGoals = game.AwayGoals,
+			HomePkGoals = game.HomePkGoals,
+			AwayPkGoals = game.AwayPkGoals,
 			IsForfeit = game.IsForfeit,
 			WinnerTeamId = winner,
 			LoserTeamId = loser,

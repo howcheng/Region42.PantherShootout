@@ -244,9 +244,22 @@ visually/logically flagged as the winner of that bracket slot (used for bracket 
 For the 5/10-team divisions (no bracket), the equivalent "division winner" flag is simply the #1
 ranked team once all required pool games are complete.
 
-No additional/hidden logic exists for determining an individual game's winner beyond the
-straightforward higher-goals-wins comparison described in "Per-game score entry fields" above —
-confirmed by the tournament organizer.
+### Championship-game winner determination (including KFTM)
+Bracket games (consolation, semifinal, 3rd-place, and championship/final) cannot end as draws for
+progression purposes. Winner determination is:
+
+1. **Regulation goals** — Home if home goals > away goals, Away if away goals > home goals.
+2. **Kicks from the mark (KFTM)** — when regulation is tied, staff enter home/away PK scores on
+   the championship game itself. The side with more PK goals is the winner. A tied KFTM score is
+   not allowed (KFTM continues until there is a winner).
+
+These game-level KFTM PK fields are **not** the same as:
+
+- the separate **PSO competition** PK scores on `ShootoutRound`, or
+- the standings **KFTM override** records used only when pool-play or PSO formula tiebreakers are
+  exhausted.
+
+Pool-play games may still end in draws (3 points each) and do not use game-level KFTM.
 
 ## Penalty Shootout (PSO) Competition Rules
 
@@ -322,8 +335,10 @@ formula-based tiebreakers are exhausted.
    tiebreaker are independent of one another.
 5. **12-team bracket**: Confirmed — only the 3 pool winners and the single best-ranked runner-up
    advance to the championship bracket; all other teams are eliminated with no consolation game.
-6. **Game winner determination**: No additional logic beyond a straightforward goals-comparison;
-   nothing further to account for.
+6. **Game winner determination**: Pool-play games use a straightforward goals comparison (draws
+   allowed). Championship bracket games that end tied in regulation are decided by game-level
+   KFTM (kicks from the mark) PK scores entered on the championship game — distinct from PSO
+   competition scores and from standings KFTM overrides.
 7. **Tournament winner scope**: Winners/placements are calculated independently per division;
    there is no single overall tournament-wide winner.
 

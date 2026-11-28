@@ -98,6 +98,111 @@ public class ScoreEntryServiceTests
 	}
 
 	[Fact]
+	public async Task SaveChampionshipScoreAsync_StoresKftmPkGoalsWhenRegulationTied()
+	{
+		var game = new ChampionshipGame
+		{
+			Id = 21,
+			DivisionId = 5,
+			Slot = BracketSlot.Championship,
+			HomeSourceDescription = "1st",
+			AwaySourceDescription = "2nd",
+			HomeTeamId = 10,
+			AwayTeamId = 11,
+		};
+
+		var context = new Mock<ITournamentDataContext>(MockBehavior.Strict);
+		context.SetupGet(c => c.ChampionshipGames).Returns([game]);
+		context.Setup(c => c.LoadDivisionDataAsync(5, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+		context.Setup(c => c.Update(game));
+
+		var refresh = new Mock<IStandingsRefreshService>(MockBehavior.Strict);
+		refresh
+			.Setup(r => r.RefreshDivisionAsync(5, true, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new DivisionStandingsSnapshotDocument());
+
+		var service = new ScoreEntryService(context.Object, refresh.Object);
+
+		await service.SaveChampionshipScoreAsync(new ChampionshipScoreUpdateDto
+		{
+			GameId = 21,
+			HomeGoals = 1,
+			AwayGoals = 1,
+			HomePkGoals = 4,
+			AwayPkGoals = 3,
+		});
+
+		Assert.Equal(1, game.HomeGoals);
+		Assert.Equal(1, game.AwayGoals);
+		Assert.Equal(4, game.HomePkGoals);
+		Assert.Equal(3, game.AwayPkGoals);
+		Assert.Equal(GameWinner.Home, game.GetWinner());
+	}
+
+	[Fact]
+	public async Task SaveChampionshipScoreAsync_ClearsKftmPkGoalsWhenRegulationNotTied()
+	{
+		var game = new ChampionshipGame
+		{
+			Id = 22,
+			DivisionId = 5,
+			Slot = BracketSlot.Consolation,
+			HomeSourceDescription = "3rd",
+			AwaySourceDescription = "4th",
+			HomeTeamId = 10,
+			AwayTeamId = 11,
+			HomePkGoals = 5,
+			AwayPkGoals = 4,
+		};
+
+		var context = new Mock<ITournamentDataContext>(MockBehavior.Strict);
+		context.SetupGet(c => c.ChampionshipGames).Returns([game]);
+		context.Setup(c => c.LoadDivisionDataAsync(5, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+		context.Setup(c => c.Update(game));
+
+		var refresh = new Mock<IStandingsRefreshService>(MockBehavior.Strict);
+		refresh
+			.Setup(r => r.RefreshDivisionAsync(5, true, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new DivisionStandingsSnapshotDocument());
+
+		var service = new ScoreEntryService(context.Object, refresh.Object);
+
+		await service.SaveChampionshipScoreAsync(new ChampionshipScoreUpdateDto
+		{
+			GameId = 22,
+			HomeGoals = 2,
+			AwayGoals = 1,
+			HomePkGoals = 5,
+			AwayPkGoals = 4,
+		});
+
+		Assert.Equal(2, game.HomeGoals);
+		Assert.Equal(1, game.AwayGoals);
+		Assert.Null(game.HomePkGoals);
+		Assert.Null(game.AwayPkGoals);
+	}
+
+	[Fact]
+	public async Task SaveChampionshipScoreAsync_RejectsTiedKftmPkGoals()
+	{
+		var service = new ScoreEntryService(
+			Mock.Of<ITournamentDataContext>(MockBehavior.Strict),
+			Mock.Of<IStandingsRefreshService>(MockBehavior.Strict));
+
+		var ex = await Assert.ThrowsAsync<ArgumentException>(() => service.SaveChampionshipScoreAsync(
+			new ChampionshipScoreUpdateDto
+			{
+				GameId = 23,
+				HomeGoals = 0,
+				AwayGoals = 0,
+				HomePkGoals = 3,
+				AwayPkGoals = 3,
+			}));
+
+		Assert.Contains("cannot be tied", ex.Message);
+	}
+
+	[Fact]
 	public async Task SavePsoScoreAsync_UpdatesPkGoalsAndRefreshes()
 	{
 		var round = new ShootoutRound

@@ -30,17 +30,31 @@
 			});
 		});
 
-		const batchForm = document.getElementById("divisionBatchScoresForm");
-		if (batchForm) {
-			batchForm.addEventListener("input", markDirty);
-			batchForm.addEventListener("change", markDirty);
-			batchForm.addEventListener("submit", validateBatchScores);
-		}
+		["divisionBatchScoresForm", "divisionBracketScoresForm"].forEach(function (formId) {
+			const form = document.getElementById(formId);
+			if (!form) {
+				return;
+			}
+
+			form.addEventListener("input", function (event) {
+				markDirty();
+				syncChampionshipKftmVisibility(event.target);
+			});
+			form.addEventListener("change", function (event) {
+				markDirty();
+				syncChampionshipKftmVisibility(event.target);
+			});
+			form.addEventListener("submit", validateBatchScores);
+		});
 
 		document.querySelectorAll(".schedule-edit-toggle").forEach(function (button) {
 			button.addEventListener("click", function () {
 				toggleScheduleEditFields(button);
 			});
+		});
+
+		document.querySelectorAll(".champ-score-card").forEach(function (card) {
+			syncChampionshipKftmVisibilityForCard(card);
 		});
 
 		const deleteKftmForms = document.querySelectorAll(".remove-kftm-form");
@@ -104,11 +118,13 @@
 	}
 
 	function validateBatchScores(event) {
+		const form = event.currentTarget;
 		const errors = [];
 
-		validateGoalPairs(".pool-score-card", "Pool Play", true, errors);
-		validateGoalPairs(".champ-score-card", "Bracket", true, errors);
-		validatePsoPairs(".pso-pair-group", errors);
+		validateGoalPairs(form, ".pool-score-card", "Pool Play", true, errors);
+		validateGoalPairs(form, ".champ-score-card", "Bracket", true, errors);
+		validateChampionshipKftmPairs(form, errors);
+		validatePsoPairs(form, ".pso-pair-group", errors);
 
 		if (errors.length > 0) {
 			event.preventDefault();
@@ -119,8 +135,54 @@
 		return true;
 	}
 
-	function validateGoalPairs(selector, sectionLabel, checkForfeit, errors) {
-		const cards = document.querySelectorAll(selector);
+	function syncChampionshipKftmVisibility(target) {
+		if (!target || !target.classList) {
+			return;
+		}
+
+		if (!target.classList.contains("home-goals-input") && !target.classList.contains("away-goals-input")) {
+			return;
+		}
+
+		const card = target.closest(".champ-score-card");
+		if (!card) {
+			return;
+		}
+
+		syncChampionshipKftmVisibilityForCard(card);
+	}
+
+	function syncChampionshipKftmVisibilityForCard(card) {
+		const homeInput = card.querySelector(".home-goals-input");
+		const awayInput = card.querySelector(".away-goals-input");
+		const kftmBand = card.querySelector(".champ-kftm-group");
+		if (!homeInput || !awayInput || !kftmBand) {
+			return;
+		}
+
+		const homeRaw = homeInput.value.trim();
+		const awayRaw = awayInput.value.trim();
+		const isTied =
+			homeRaw !== "" &&
+			awayRaw !== "" &&
+			Number.parseInt(homeRaw, 10) === Number.parseInt(awayRaw, 10);
+
+		kftmBand.classList.toggle("d-none", !isTied);
+
+		if (!isTied) {
+			const homePk = kftmBand.querySelector(".home-kftm-pk-input");
+			const awayPk = kftmBand.querySelector(".away-kftm-pk-input");
+			if (homePk) {
+				homePk.value = "";
+			}
+			if (awayPk) {
+				awayPk.value = "";
+			}
+		}
+	}
+
+	function validateGoalPairs(form, selector, sectionLabel, checkForfeit, errors) {
+		const cards = form.querySelectorAll(selector);
 		cards.forEach(function (card) {
 			const label = card.getAttribute("data-match-label") || sectionLabel;
 			const homeInput = card.querySelector(".home-goals-input");
@@ -175,8 +237,58 @@
 		});
 	}
 
-	function validatePsoPairs(selector, errors) {
-		const groups = document.querySelectorAll(selector);
+	function validateChampionshipKftmPairs(form, errors) {
+		const cards = form.querySelectorAll(".champ-score-card");
+		cards.forEach(function (card) {
+			const label = card.getAttribute("data-match-label") || "Bracket";
+			const homeInput = card.querySelector(".home-goals-input");
+			const awayInput = card.querySelector(".away-goals-input");
+			const homePk = card.querySelector(".home-kftm-pk-input");
+			const awayPk = card.querySelector(".away-kftm-pk-input");
+			if (!homeInput || !awayInput || !homePk || !awayPk || homeInput.disabled) {
+				return;
+			}
+
+			const homeRaw = homeInput.value.trim();
+			const awayRaw = awayInput.value.trim();
+			const isTied =
+				homeRaw !== "" &&
+				awayRaw !== "" &&
+				Number.parseInt(homeRaw, 10) === Number.parseInt(awayRaw, 10);
+
+			const homePkRaw = homePk.value.trim();
+			const awayPkRaw = awayPk.value.trim();
+			const hasHomePk = homePkRaw !== "";
+			const hasAwayPk = awayPkRaw !== "";
+
+			if (!isTied) {
+				return;
+			}
+
+			if (hasHomePk !== hasAwayPk) {
+				errors.push(`${label}: Enter both Home and Away KFTM PK goals (or leave both blank).`);
+				return;
+			}
+
+			if (!hasHomePk) {
+				return;
+			}
+
+			const h = Number.parseInt(homePkRaw, 10);
+			const a = Number.parseInt(awayPkRaw, 10);
+			if (!Number.isFinite(h) || !Number.isFinite(a) || h < 0 || a < 0) {
+				errors.push(`${label}: KFTM PK goals cannot be negative.`);
+				return;
+			}
+
+			if (h === a) {
+				errors.push(`${label}: KFTM must produce a winner; PK scores cannot be tied.`);
+			}
+		});
+	}
+
+	function validatePsoPairs(form, selector, errors) {
+		const groups = form.querySelectorAll(selector);
 		groups.forEach(function (group) {
 			const label = group.getAttribute("data-pso-label") || "PSO Shootout";
 			const homePk = group.querySelector(".home-pk-input");

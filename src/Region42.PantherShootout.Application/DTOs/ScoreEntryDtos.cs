@@ -39,6 +39,16 @@ public class ChampionshipScoreUpdateDto
 
 	public int? AwayGoals { get; set; }
 
+	/// <summary>
+	/// Kicks-from-the-mark PK goals when regulation is tied. Cleared/ignored when regulation is not a draw.
+	/// </summary>
+	public int? HomePkGoals { get; set; }
+
+	/// <summary>
+	/// Kicks-from-the-mark PK goals when regulation is tied. Cleared/ignored when regulation is not a draw.
+	/// </summary>
+	public int? AwayPkGoals { get; set; }
+
 	public bool IsForfeit { get; set; }
 
 	/// <summary>

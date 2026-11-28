@@ -155,12 +155,24 @@ public class BracketMatchCardViewModel
 
 	public int? AwayGoals { get; set; }
 
+	/// <summary>
+	/// Game-deciding kicks-from-the-mark PK goals when regulation was tied.
+	/// </summary>
+	public int? HomeKftmPkGoals { get; set; }
+
+	/// <summary>
+	/// Game-deciding kicks-from-the-mark PK goals when regulation was tied.
+	/// </summary>
+	public int? AwayKftmPkGoals { get; set; }
+
 	public bool IsForfeit { get; set; }
 
 	public int? WinnerTeamId { get; set; }
 
+	/// <summary>PSO Round 4 PK goals (separate competition; 6-team only).</summary>
 	public int? HomePkGoals { get; set; }
 
+	/// <summary>PSO Round 4 PK goals (separate competition; 6-team only).</summary>
 	public int? AwayPkGoals { get; set; }
 
 	public bool HasPairedRound4Pso { get; set; }
@@ -173,6 +185,8 @@ public class BracketMatchCardViewModel
 		HomePsoDoesNotCount ? HomeShortDisplay : (AwayPsoDoesNotCount ? AwayShortDisplay : null);
 
 	public bool HasScore => HomeGoals.HasValue && AwayGoals.HasValue;
+
+	public bool HasKftmScore => HomeKftmPkGoals.HasValue && AwayKftmPkGoals.HasValue;
 
 	public bool HasRound4PsoScore => HomePkGoals.HasValue && AwayPkGoals.HasValue;
 }

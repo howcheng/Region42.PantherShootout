@@ -88,6 +88,16 @@ public class ChampionshipGameDocument
 
 	public int? AwayGoals { get; set; }
 
+	/// <summary>
+	/// Kicks-from-the-mark PK goals when regulation is tied (not the separate PSO competition).
+	/// </summary>
+	public int? HomePkGoals { get; set; }
+
+	/// <summary>
+	/// Kicks-from-the-mark PK goals when regulation is tied (not the separate PSO competition).
+	/// </summary>
+	public int? AwayPkGoals { get; set; }
+
 	public bool IsForfeit { get; set; }
 
 	public DateTime ModifiedAt { get; set; }

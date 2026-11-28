@@ -80,12 +80,24 @@ public class ChampionshipScoreEntryCardViewModel
 
 	public int? AwayGoals { get; set; }
 
+	/// <summary>
+	/// Game-deciding kicks-from-the-mark PK goals when regulation is tied.
+	/// </summary>
+	public int? HomeKftmPkGoals { get; set; }
+
+	/// <summary>
+	/// Game-deciding kicks-from-the-mark PK goals when regulation is tied.
+	/// </summary>
+	public int? AwayKftmPkGoals { get; set; }
+
 	public bool IsForfeit { get; set; }
 
 	public int? PairedRound4ShootoutId { get; set; }
 
+	/// <summary>PSO Round 4 PK goals (separate competition; 6-team only).</summary>
 	public int? HomePkGoals { get; set; }
 
+	/// <summary>PSO Round 4 PK goals (separate competition; 6-team only).</summary>
 	public int? AwayPkGoals { get; set; }
 
 	public bool HomePsoDoesNotCount { get; set; }
@@ -94,6 +106,12 @@ public class ChampionshipScoreEntryCardViewModel
 
 	public string? NonCountingPsoTeamDisplay =>
 		HomePsoDoesNotCount ? HomeDisplay : (AwayPsoDoesNotCount ? AwayDisplay : null);
+
+	public bool ShowKftmInputs =>
+		IsSeeded &&
+		HomeGoals.HasValue &&
+		AwayGoals.HasValue &&
+		HomeGoals == AwayGoals;
 }
 
 public class ActiveKftmTiePromptViewModel
