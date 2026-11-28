@@ -56,9 +56,15 @@ during CSV import; seeding fills them later.
    and `Semifinal2`. `ApplyPsoRound4Assignments` copies those team IDs onto existing Round 4
    `ShootoutRound` rows linked by `ChampionshipGameId`.
 
-A championship game has a determined winner only when both team IDs are set, both goals are
-entered, and home/away goals are unequal (`GameWinner.Home` / `Away`). Draws do not progress
-dependent slots.
+A championship game has a determined winner when both team IDs are set, both regulation goals
+are entered, and either:
+
+- home/away regulation goals are unequal, or
+- regulation is tied **and** both `HomePkGoals` / `AwayPkGoals` (game-level KFTM) are entered and
+  unequal.
+
+Tied regulation without a decisive KFTM does not progress dependent slots. Game-level KFTM is
+distinct from 6-team PSO Round 4 `ShootoutRound` PK scores.
 
 ---
 

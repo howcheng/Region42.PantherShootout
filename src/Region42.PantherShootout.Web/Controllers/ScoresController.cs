@@ -318,6 +318,8 @@ public class ScoresController : Controller
 					AwayDisplay = away is not null ? FormatFullTeam(away) : g.AwaySourceDescription,
 					HomeGoals = entity?.HomeGoals ?? g.HomeGoals,
 					AwayGoals = entity?.AwayGoals ?? g.AwayGoals,
+					HomeKftmPkGoals = entity?.HomePkGoals ?? g.HomePkGoals,
+					AwayKftmPkGoals = entity?.AwayPkGoals ?? g.AwayPkGoals,
 					IsForfeit = entity?.IsForfeit ?? g.IsForfeit,
 					PairedRound4ShootoutId = r4Pso?.Id,
 					HomePkGoals = r4Pso?.HomePkGoals,

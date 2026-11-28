@@ -59,17 +59,21 @@
 		}
 	</div>
 
-	@if (Model.IsForfeit || Model.HasPairedRound4Pso)
+	@if (Model.IsForfeit || Model.HasKftmScore || Model.HasPairedRound4Pso)
 	{
 		<div class="d-flex flex-wrap justify-content-between align-items-center small mt-1 pt-1 border-top gap-1">
-			@if (Model.IsForfeit)
-			{
-				<span class="badge bg-warning-subtle text-warning-emphasis">Forfeit</span>
-			}
-			else
-			{
-				<span></span>
-			}
+			<div class="d-flex flex-wrap align-items-center gap-1">
+				@if (Model.IsForfeit)
+				{
+					<span class="badge bg-warning-subtle text-warning-emphasis">Forfeit</span>
+				}
+				@if (Model.HasKftmScore)
+				{
+					<span class="badge bg-secondary-subtle text-secondary-emphasis" title="Decided by kicks from the mark">
+						KFTM @Model.HomeKftmPkGoals&ndash;@Model.AwayKftmPkGoals
+					</span>
+				}
+			</div>
 			@if (Model.HasRound4PsoScore)
 			{
 				<div class="text-end">

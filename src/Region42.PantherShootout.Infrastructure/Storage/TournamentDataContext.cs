@@ -1451,6 +1451,8 @@ public class TournamentDataContext : ITournamentDataContext
 		AwayTeamId = entity.AwayTeamId,
 		HomeGoals = entity.HomeGoals,
 		AwayGoals = entity.AwayGoals,
+		HomePkGoals = entity.HomePkGoals,
+		AwayPkGoals = entity.AwayPkGoals,
 		IsForfeit = entity.IsForfeit,
 		CreatedAt = entity.CreatedAt,
 		CreatedBy = entity.CreatedBy,

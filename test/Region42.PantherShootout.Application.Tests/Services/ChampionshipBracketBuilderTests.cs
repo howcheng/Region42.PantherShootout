@@ -145,6 +145,39 @@ public class ChampionshipBracketBuilderTests
 	}
 
 	[Fact]
+	public void SeedAndProgress_SixTeam_ProgressesSemifinalsDecidedByKftm()
+	{
+		var division = CreateDivision(DivisionSize.Six);
+		var (standings, ids) = CreateCompletedSixTeamStandings();
+		var games = ChampionshipBracketBuilder.CreateBracketShells(division.Id, DivisionSize.Six);
+		for (var i = 0; i < games.Count; i++)
+		{
+			games[i].Id = i + 1;
+		}
+
+		ChampionshipBracketBuilder.SeedAndProgress(division, standings, games);
+
+		// SF1: regulation draw, home wins KFTM; SF2: regulation draw, away wins KFTM
+		Find(games, BracketSlot.Semifinal1).HomeGoals = 1;
+		Find(games, BracketSlot.Semifinal1).AwayGoals = 1;
+		Find(games, BracketSlot.Semifinal1).HomePkGoals = 4;
+		Find(games, BracketSlot.Semifinal1).AwayPkGoals = 3;
+		Find(games, BracketSlot.Semifinal2).HomeGoals = 0;
+		Find(games, BracketSlot.Semifinal2).AwayGoals = 0;
+		Find(games, BracketSlot.Semifinal2).HomePkGoals = 2;
+		Find(games, BracketSlot.Semifinal2).AwayPkGoals = 3;
+
+		var progressed = ChampionshipBracketBuilder.SeedAndProgress(division, standings, games);
+
+		Assert.Equal(ids["B2"], Find(games, BracketSlot.ThirdPlace).HomeTeamId);
+		Assert.Equal(ids["B1"], Find(games, BracketSlot.ThirdPlace).AwayTeamId);
+		Assert.Equal(ids["A1"], Find(games, BracketSlot.Championship).HomeTeamId);
+		Assert.Equal(ids["A2"], Find(games, BracketSlot.Championship).AwayTeamId);
+		Assert.True(progressed.Games.First(g => g.Slot == BracketSlot.Semifinal1).DecidedByKftm);
+		Assert.True(progressed.Games.First(g => g.Slot == BracketSlot.Semifinal2).DecidedByKftm);
+	}
+
+	[Fact]
 	public void ApplyPsoRound4Assignments_CopiesOpeningBracketTeamsOntoRound4Shootouts()
 	{
 		var championshipGames = new List<ChampionshipGame>

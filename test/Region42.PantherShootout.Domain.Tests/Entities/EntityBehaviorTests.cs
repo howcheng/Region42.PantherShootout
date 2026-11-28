@@ -68,6 +68,34 @@ public class EntityBehaviorTests
 		Assert.Equal(expected, game.GetWinner());
 	}
 
+	[Theory]
+	[InlineData(null, null, null, null, GameWinner.Undetermined)]
+	[InlineData(2, 1, null, null, GameWinner.Home)]
+	[InlineData(0, 3, null, null, GameWinner.Away)]
+	[InlineData(1, 1, null, null, GameWinner.Draw)]
+	[InlineData(1, 1, 4, 3, GameWinner.Home)]
+	[InlineData(2, 2, 2, 5, GameWinner.Away)]
+	[InlineData(0, 0, 3, 3, GameWinner.Draw)]
+	public void ChampionshipGame_GetWinner_UsesKftmWhenRegulationTied(
+		int? homeGoals,
+		int? awayGoals,
+		int? homePkGoals,
+		int? awayPkGoals,
+		GameWinner expected)
+	{
+		var game = new ChampionshipGame
+		{
+			HomeSourceDescription = "Home",
+			AwaySourceDescription = "Away",
+			HomeGoals = homeGoals,
+			AwayGoals = awayGoals,
+			HomePkGoals = homePkGoals,
+			AwayPkGoals = awayPkGoals,
+		};
+
+		Assert.Equal(expected, game.GetWinner());
+	}
+
 	[Fact]
 	public void ShootoutRound_IsComplete_RequiresTeamsAndBothScores()
 	{

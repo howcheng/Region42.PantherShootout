@@ -90,8 +90,10 @@ public class DocumentEntityMapperTests
 			AwaySourceDescription = "Pool B 2nd place",
 			HomeTeamId = 1001,
 			AwayTeamId = 1003,
-			HomeGoals = 2,
+			HomeGoals = 1,
 			AwayGoals = 1,
+			HomePkGoals = 5,
+			AwayPkGoals = 4,
 			ModifiedAt = modifiedAt,
 			ModifiedBy = "admin@aysoregion42.org",
 		};
@@ -136,6 +138,9 @@ public class DocumentEntityMapperTests
 		Assert.Equal(1, rehydratedPoolGame.AwayRedCards);
 
 		Assert.Equal(BracketSlot.Semifinal1, rehydratedChampGame.Slot);
+		Assert.Equal(5, rehydratedChampGame.HomePkGoals);
+		Assert.Equal(4, rehydratedChampGame.AwayPkGoals);
+		Assert.Equal(GameWinner.Home, rehydratedChampGame.GetWinner());
 		Assert.Same(rehydratedShootout, rehydratedChampGame.ShootoutRound);
 		Assert.True(rehydratedShootout.IsComplete);
 		Assert.Equal(60, rehydratedShootout.ChampionshipGameId);

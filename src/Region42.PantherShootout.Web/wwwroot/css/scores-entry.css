@@ -28,7 +28,8 @@
   text-align: center;
 }
 
-.pso-inline-band {
+.pso-inline-band,
+.kftm-inline-band {
   border-top: 1px dashed var(--bs-border-color);
   margin-top: 0.65rem;
   padding-top: 0.65rem;

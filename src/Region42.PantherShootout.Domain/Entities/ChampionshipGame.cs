@@ -37,6 +37,18 @@ public class ChampionshipGame : AuditableEntity
 
 	public int? AwayGoals { get; set; }
 
+	/// <summary>
+	/// Kicks-from-the-mark (penalty shootout) goals used when regulation ends in a draw.
+	/// Distinct from the separate PSO competition's <see cref="ShootoutRound"/> PK scores.
+	/// </summary>
+	public int? HomePkGoals { get; set; }
+
+	/// <summary>
+	/// Kicks-from-the-mark (penalty shootout) goals used when regulation ends in a draw.
+	/// Distinct from the separate PSO competition's <see cref="ShootoutRound"/> PK scores.
+	/// </summary>
+	public int? AwayPkGoals { get; set; }
+
 	public bool IsForfeit { get; set; }
 
 	public ShootoutRound? ShootoutRound { get; set; }
@@ -54,6 +66,21 @@ public class ChampionshipGame : AuditableEntity
 		}
 
 		if (AwayGoals > HomeGoals)
+		{
+			return GameWinner.Away;
+		}
+
+		if (HomePkGoals is null || AwayPkGoals is null)
+		{
+			return GameWinner.Draw;
+		}
+
+		if (HomePkGoals > AwayPkGoals)
+		{
+			return GameWinner.Home;
+		}
+
+		if (AwayPkGoals > HomePkGoals)
 		{
 			return GameWinner.Away;
 		}
