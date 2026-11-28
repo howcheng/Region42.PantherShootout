@@ -55,28 +55,48 @@
 				}
 			</div>
 
-			@if (Model.PoolSheets.Count > 1)
-			{
-				<div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Filter pool sheets to print">
-					<button type="button"
-							class="btn btn-sm @(hasPoolFilter ? "btn-outline-dark" : "btn-dark") print-pool-filter-btn"
-							data-pool="all"
-							aria-pressed="@(hasPoolFilter ? "false" : "true")">
-						All Pools (@Model.PoolSheets.Count)
-					</button>
-					@foreach (var sheet in Model.PoolSheets)
-					{
-						var isSelectedPool = hasPoolFilter &&
-							string.Equals(Model.SelectedPoolFilter, sheet.PoolName, StringComparison.OrdinalIgnoreCase);
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				@if (Model.PoolSheets.Count > 1)
+				{
+					<div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Filter pool sheets to print">
 						<button type="button"
-								class="btn btn-sm @(isSelectedPool ? "btn-dark" : "btn-outline-dark") print-pool-filter-btn"
-								data-pool="@sheet.PoolName"
-								aria-pressed="@(isSelectedPool ? "true" : "false")">
-							Pool @sheet.PoolName
+								class="btn btn-sm @(hasPoolFilter ? "btn-outline-dark" : "btn-dark") print-pool-filter-btn"
+								data-pool="all"
+								aria-pressed="@(hasPoolFilter ? "false" : "true")">
+							All Pools (@Model.PoolSheets.Count)
 						</button>
-					}
-				</div>
-			}
+						@foreach (var sheet in Model.PoolSheets)
+						{
+							var isSelectedPool = hasPoolFilter &&
+								string.Equals(Model.SelectedPoolFilter, sheet.PoolName, StringComparison.OrdinalIgnoreCase);
+							<button type="button"
+									class="btn btn-sm @(isSelectedPool ? "btn-dark" : "btn-outline-dark") print-pool-filter-btn"
+									data-pool="@sheet.PoolName"
+									aria-pressed="@(isSelectedPool ? "true" : "false")">
+								Pool @sheet.PoolName
+							</button>
+						}
+					</div>
+				}
+
+				@if (Model.HasEliminationGames)
+				{
+					<div class="d-flex align-items-center gap-1" role="group" aria-label="Switch games section">
+						<button type="button"
+								class="btn btn-sm @(Model.AllPoolsShowPoolGamesByDefault ? "btn-dark" : "btn-outline-dark") print-section-mode-btn"
+								data-section-mode="pool"
+								aria-pressed="@(Model.AllPoolsShowPoolGamesByDefault ? "true" : "false")">
+							Pool Scores
+						</button>
+						<button type="button"
+								class="btn btn-sm @(Model.AllPoolsShowEliminationByDefault ? "btn-dark" : "btn-outline-dark") print-section-mode-btn"
+								data-section-mode="elimination"
+								aria-pressed="@(Model.AllPoolsShowEliminationByDefault ? "true" : "false")">
+							Bracket
+						</button>
+					</div>
+				}
+			</div>
 
 			<div class="d-flex align-items-center gap-2">
 				<span class="badge bg-light text-dark border">
@@ -122,9 +142,17 @@
 							<div class="sheet-header-right">
 								<div class="sheet-meta">
 									<div class="sheet-badges">
-										@if (sheet.IsPoolFinal && !sheet.RequiresKftmTiebreaker)
+										@if (Model.IsBracketFinal)
+										{
+											<span class="sheet-status-pill pill-champ">Bracket Final</span>
+										}
+										else if (sheet.IsPoolFinal && !sheet.RequiresKftmTiebreaker)
 										{
 											<span class="sheet-status-pill pill-final">Pool Play Final</span>
+											@if (Model.RequiresCrossPoolKftmTiebreaker)
+											{
+												<span class="sheet-status-pill pill-warning">Bracket KFTM Needed</span>
+											}
 										}
 										else if (sheet.RequiresKftmTiebreaker)
 										{
@@ -253,10 +281,10 @@
 							</table>
 						</div>
 
-						<div class="sheet-section">
+						<div class="sheet-section js-sheet-pool-games @(sheet.ShowEliminationByDefault ? "d-none" : string.Empty)">
 							<div class="sheet-section-heading">
 								<span>Pool-Play Game Scores &amp; Shootout (PK) Results</span>
-								@if (Model.HasFourthShootoutRound)
+								@if (Model.HasFourthShootoutRound && !Model.HasEliminationPso)
 								{
 									<span class="sheet-inline-note">*4th PSO Round: Score does not count once a team already has 3 turns</span>
 								}
@@ -382,6 +410,163 @@
 								</table>
 							}
 						</div>
+
+						@if (Model.HasEliminationGames)
+						{
+							var elimTableClass = Model.HasEliminationPso
+								? "print-table print-elimination-table elim-with-pso"
+								: "print-table print-elimination-table elim-no-pso";
+
+							<div class="sheet-section js-sheet-elim-games @(sheet.ShowEliminationByDefault ? string.Empty : "d-none")">
+								<div class="sheet-section-heading">
+									<span>Elimination &amp; Placement Games</span>
+									@if (!string.IsNullOrWhiteSpace(Model.ChampionPrintDisplay))
+									{
+										<span class="sheet-inline-note">
+											<span class="print-flag flag-champ me-1">CHAMP</span>@Model.ChampionPrintDisplay &bull; Scan QR for pool scores
+										</span>
+									}
+									else if (Model.RequiresCrossPoolKftmTiebreaker)
+									{
+										<span class="sheet-inline-note">Cross-pool KFTM needed to seed &bull; Scan QR for pool scores</span>
+									}
+									else if (!Model.BracketPoolPlayFinal)
+									{
+										<span class="sheet-inline-note">
+											@(Model.HasEliminationPso
+												? "Seeds set once all pools finish \u2022 Opening games include PSO R4 \u2022 Scan QR for pool scores"
+												: "Seeds set once all pools finish \u2022 Scan QR for pool scores")
+										</span>
+									}
+									else if (Model.HasEliminationPso)
+									{
+										<span class="sheet-inline-note">Opening games include PSO Round 4 &bull; Scan QR for pool scores</span>
+									}
+									else
+									{
+										<span class="sheet-inline-note">Scan QR code above for pool-play game scores</span>
+									}
+								</div>
+
+								<table class="@elimTableClass">
+									<thead>
+										<tr>
+											<th class="col-elim-slot">Game</th>
+											<th class="col-elim-time">Time</th>
+											<th class="col-elim-fld text-center">Fld</th>
+											<th class="col-elim-team">Home Team</th>
+											<th class="col-elim-score text-center">Score</th>
+											<th class="col-elim-team">Away Team</th>
+											@if (Model.HasEliminationPso)
+											{
+												<th class="col-elim-pso pso-divider-left text-center">Shootout (PK)</th>
+											}
+										</tr>
+									</thead>
+									<tbody>
+										@foreach (var elim in Model.EliminationGames)
+										{
+											var elimRowClass = elim.IsChampionshipSlot && elim.WinnerTeamId.HasValue
+												? "row-champion"
+												: string.Empty;
+
+											<tr class="@elimRowClass">
+												<td class="col-elim-slot fw-bold">
+													<span class="elim-slot-text @(elim.IsChampionshipSlot ? "elim-slot-champ" : "")">@elim.SlotPrintLabel</span>
+												</td>
+												<td class="col-elim-time">
+													<span class="game-when-text tabular-nums">
+														@if (elim.ScheduledDateTime.HasValue)
+														{
+															@elim.ScheduledDateTime.Value.ToString("ddd h:mm tt")
+														}
+														else
+														{
+															<span>TBD</span>
+														}
+													</span>
+												</td>
+												<td class="col-elim-fld text-center fw-bold tabular-nums">
+													@if (!string.IsNullOrWhiteSpace(elim.FieldShortLabel))
+													{
+														@elim.FieldShortLabel
+													}
+													else
+													{
+														<span class="score-dash">&mdash;</span>
+													}
+												</td>
+												<td class="col-elim-team @(elim.IsHomeWinner ? "team-winner" : "") @(!elim.IsHomeSeeded ? "team-unseeded" : "")">
+													<div class="game-team-inner">
+														<span class="team-name-text">@elim.HomePrintName</span>
+														@if (elim.IsChampionshipSlot && elim.IsHomeWinner)
+														{
+															<span class="print-flag flag-champ">CHAMP</span>
+														}
+													</div>
+												</td>
+												<td class="col-elim-score text-center tabular-nums">
+													@if (elim.HasScore)
+													{
+														<span class="game-score-value">@elim.HomeGoals &ndash; @elim.AwayGoals</span>
+														@if (elim.HasKftmScore)
+														{
+															<span class="print-flag flag-kftm ms-1">KFTM @elim.HomeKftmPkGoals&ndash;@elim.AwayKftmPkGoals</span>
+														}
+														@if (elim.IsForfeit)
+														{
+															<span class="print-flag flag-forf ms-1">FORF</span>
+														}
+													}
+													else
+													{
+														<span class="score-dash">&mdash;</span>
+													}
+												</td>
+												<td class="col-elim-team @(elim.IsAwayWinner ? "team-winner" : "") @(!elim.IsAwaySeeded ? "team-unseeded" : "")">
+													<div class="game-team-inner">
+														<span class="team-name-text">@elim.AwayPrintName</span>
+														@if (elim.IsChampionshipSlot && elim.IsAwayWinner)
+														{
+															<span class="print-flag flag-champ">CHAMP</span>
+														}
+													</div>
+												</td>
+												@if (Model.HasEliminationPso)
+												{
+													<td class="col-elim-pso pso-divider-left text-center tabular-nums">
+														@if (elim.HasPsoScore)
+														{
+															<span class="pso-score-value">
+																<span class="@(elim.HomePsoDoesNotCount ? "pso-capped-score" : "")">@elim.HomePkGoals@(elim.HomePsoDoesNotCount ? "*" : "")</span>
+																&ndash;
+																<span class="@(elim.AwayPsoDoesNotCount ? "pso-capped-score" : "")">@elim.AwayPkGoals@(elim.AwayPsoDoesNotCount ? "*" : "")</span>
+															</span>
+															@if (!string.IsNullOrWhiteSpace(elim.NonCountingPsoTeamCode))
+															{
+																<span class="print-flag flag-no-count ms-1">@elim.NonCountingPsoTeamCode no count*</span>
+															}
+														}
+														else if (elim.HasPairedRound4Pso)
+														{
+															<span class="score-dash">&mdash;</span>
+															@if (!string.IsNullOrWhiteSpace(elim.NonCountingPsoTeamCode))
+															{
+																<span class="print-flag flag-no-count ms-1">@elim.NonCountingPsoTeamCode no count*</span>
+															}
+														}
+														else
+														{
+															<span class="pso-na-label">N/A</span>
+														}
+													</td>
+												}
+											</tr>
+										}
+									</tbody>
+								</table>
+							</div>
+						}
 					</div>
 
 					<footer class="sheet-footer">

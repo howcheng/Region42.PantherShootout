@@ -375,6 +375,100 @@ public sealed partial class WebPipelineTests : IDisposable
 		Assert.Contains("G1 score does not count (already had 3 turns)", psoHtml);
 	}
 
+	[Fact]
+	public async Task CompletedSixTeamDivisionPrint_HidesPoolScoresAndRendersEliminationBracketWithZeroInlineStyles()
+	{
+		using (var scope = _factory.Services.CreateScope())
+		{
+			var dataContext = scope.ServiceProvider.GetRequiredService<ITournamentDataContext>();
+			await dataContext.LoadAllAsync();
+
+			var year = new TournamentYear { Year = 2026, Name = "2026 Panther Shootout", IsActive = true };
+			dataContext.Add(year);
+
+			var division = new Division
+			{
+				TournamentYearId = year.Id,
+				AgeGroup = AgeGroup.U14,
+				Gender = Gender.Boys,
+				Name = "14U Boys",
+				Size = DivisionSize.Six,
+			};
+			dataContext.Add(division);
+
+			var poolA = new Pool { DivisionId = division.Id, Name = "A" };
+			var poolB = new Pool { DivisionId = division.Id, Name = "B" };
+			dataContext.Add(poolA);
+			dataContext.Add(poolB);
+
+			var a1 = new Team { PoolId = poolA.Id, TeamNumber = 1, RegionNumber = 9, RegionName = "Thousand Oaks", CoachName = "Mallord" };
+			var a2 = new Team { PoolId = poolA.Id, TeamNumber = 2, RegionNumber = 42, RegionName = "Newbury Park", CoachName = "Oakman" };
+			var a3 = new Team { PoolId = poolA.Id, TeamNumber = 3, RegionNumber = 2, RegionName = "Arcadia", CoachName = "Wymar" };
+			var b1 = new Team { PoolId = poolB.Id, TeamNumber = 1, RegionNumber = 9, RegionName = "Thousand Oaks", CoachName = "Furniss" };
+			var b2 = new Team { PoolId = poolB.Id, TeamNumber = 2, RegionNumber = 42, RegionName = "Newbury Park", CoachName = "Cassaro" };
+			var b3 = new Team { PoolId = poolB.Id, TeamNumber = 3, RegionNumber = 20, RegionName = "Santa Monica", CoachName = "Cruz" };
+			dataContext.Add(a1);
+			dataContext.Add(a2);
+			dataContext.Add(a3);
+			dataContext.Add(b1);
+			dataContext.Add(b2);
+			dataContext.Add(b3);
+
+			// Complete all 3 pool-play games in both 3-team pools
+			dataContext.Add(new PoolPlayGame { DivisionId = division.Id, PoolId = poolA.Id, Round = 1, HomeTeamId = a1.Id, AwayTeamId = a2.Id, HomeGoals = 2, AwayGoals = 0 });
+			dataContext.Add(new PoolPlayGame { DivisionId = division.Id, PoolId = poolA.Id, Round = 2, HomeTeamId = a1.Id, AwayTeamId = a3.Id, HomeGoals = 3, AwayGoals = 1 });
+			dataContext.Add(new PoolPlayGame { DivisionId = division.Id, PoolId = poolA.Id, Round = 3, HomeTeamId = a2.Id, AwayTeamId = a3.Id, HomeGoals = 1, AwayGoals = 0 });
+
+			dataContext.Add(new PoolPlayGame { DivisionId = division.Id, PoolId = poolB.Id, Round = 1, HomeTeamId = b1.Id, AwayTeamId = b2.Id, HomeGoals = 2, AwayGoals = 1 });
+			dataContext.Add(new PoolPlayGame { DivisionId = division.Id, PoolId = poolB.Id, Round = 2, HomeTeamId = b1.Id, AwayTeamId = b3.Id, HomeGoals = 3, AwayGoals = 0 });
+			dataContext.Add(new PoolPlayGame { DivisionId = division.Id, PoolId = poolB.Id, Round = 3, HomeTeamId = b2.Id, AwayTeamId = b3.Id, HomeGoals = 2, AwayGoals = 0 });
+
+			var consol = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Consolation, Location = "Field 3", HomeSourceDescription = "Pool A 3rd place", AwaySourceDescription = "Pool B 3rd place" };
+			var sf1 = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Semifinal1, Location = "Field 1", HomeSourceDescription = "Pool A 1st place", AwaySourceDescription = "Pool B 2nd place", HomeGoals = 2, AwayGoals = 1 };
+			var sf2 = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Semifinal2, Location = "Field 2", HomeSourceDescription = "Pool B 1st place", AwaySourceDescription = "Pool A 2nd place", HomeGoals = 1, AwayGoals = 1, HomePkGoals = 4, AwayPkGoals = 3 };
+			var third = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.ThirdPlace, Location = "Field 2", HomeSourceDescription = "Loser Semifinal 1", AwaySourceDescription = "Loser Semifinal 2" };
+			var finalGame = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Championship, Location = "Field 1", HomeSourceDescription = "Winner Semifinal 1", AwaySourceDescription = "Winner Semifinal 2" };
+			dataContext.Add(consol);
+			dataContext.Add(sf1);
+			dataContext.Add(sf2);
+			dataContext.Add(third);
+			dataContext.Add(finalGame);
+
+			dataContext.Add(new ShootoutRound { DivisionId = division.Id, Round = 4, ChampionshipGameId = sf1.Id, HomePkGoals = 5, AwayPkGoals = 4 });
+
+			await dataContext.SaveChangesAsync();
+		}
+
+		using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+		{
+			AllowAutoRedirect = false,
+			BaseAddress = new Uri("https://localhost")
+		});
+
+		using var printResp = await client.GetAsync("/standings/2026/14u-boys/print");
+		Assert.Equal(HttpStatusCode.OK, printResp.StatusCode);
+		var csp = Assert.Single(printResp.Headers.GetValues("Content-Security-Policy"));
+		var expectedNonce = CspHeaderNonceRegex().Match(csp).Groups[1].Value;
+
+		var rawHtml = await printResp.Content.ReadAsStringAsync();
+		Assert.DoesNotContain("style=\"", rawHtml, StringComparison.OrdinalIgnoreCase);
+
+		var printHtml = System.Net.WebUtility.HtmlDecode(rawHtml);
+		Assert.Contains("sheet-section js-sheet-pool-games d-none", printHtml);
+		Assert.Contains("Elimination & Placement Games", printHtml);
+		Assert.Contains("Semifinal 1", printHtml);
+		Assert.Contains("Championship", printHtml);
+		Assert.Contains("A1: Mallord (9)", printHtml);
+		Assert.Contains("B1: Furniss (9)", printHtml);
+		Assert.Contains("KFTM 4–3", printHtml);
+		Assert.Contains("Scan QR for pool scores", printHtml);
+
+		foreach (Match scriptTag in ScriptTagRegex().Matches(printHtml))
+		{
+			Assert.Contains($"nonce=\"{expectedNonce}\"", scriptTag.Value);
+		}
+	}
+
 	[Theory]
 	[InlineData("/Scores")]
 	[InlineData("/Import/Upload")]

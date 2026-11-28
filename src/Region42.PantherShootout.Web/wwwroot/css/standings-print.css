@@ -169,6 +169,12 @@
   color: #000;
 }
 
+.sheet-status-pill.pill-champ {
+  background-color: #ffc107;
+  border-color: #000;
+  color: #000;
+}
+
 .sheet-pso-leader {
   font-size: 0.92rem;
   margin-top: 0.15rem;
@@ -183,6 +189,10 @@
 /* Section Blocks */
 .sheet-section {
   margin-bottom: 0.12in;
+}
+
+.sheet-section-last {
+  margin-bottom: 0.04in;
 }
 
 .sheet-section-heading {
@@ -337,6 +347,10 @@
   border-color: #842029;
 }
 
+.print-flag.flag-kftm {
+  background-color: #e9ecef;
+}
+
 /* Games Table Column Proportions */
 .print-games-table .col-game-rnd {
   width: 5.5%;
@@ -361,6 +375,73 @@
 .print-games-table .col-game-pso {
   width: 16.5%;
   white-space: nowrap;
+}
+
+/* Elimination & Placement Games Table Column Proportions */
+.print-elimination-table.elim-no-pso .col-elim-slot {
+  width: 15%;
+}
+
+.print-elimination-table.elim-no-pso .col-elim-time {
+  width: 15%;
+}
+
+.print-elimination-table.elim-no-pso .col-elim-fld {
+  width: 5.5%;
+}
+
+.print-elimination-table.elim-no-pso .col-elim-team {
+  width: 25.25%;
+}
+
+.print-elimination-table.elim-no-pso .col-elim-score {
+  width: 14%;
+  white-space: nowrap;
+}
+
+.print-elimination-table.elim-with-pso .col-elim-slot {
+  width: 14.5%;
+}
+
+.print-elimination-table.elim-with-pso .col-elim-time {
+  width: 14%;
+}
+
+.print-elimination-table.elim-with-pso .col-elim-fld {
+  width: 5%;
+}
+
+.print-elimination-table.elim-with-pso .col-elim-team {
+  width: 18%;
+}
+
+.print-elimination-table.elim-with-pso .col-elim-score {
+  width: 14%;
+  white-space: nowrap;
+}
+
+.print-elimination-table.elim-with-pso .col-elim-pso {
+  width: 16.5%;
+  white-space: nowrap;
+}
+
+.elim-slot-text {
+  display: block;
+  font-size: 0.85em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.elim-slot-champ {
+  font-weight: 800;
+}
+
+.team-unseeded .team-name-text {
+  font-size: 0.92em;
+  font-weight: 600;
+  font-style: italic;
+  color: #343a40;
 }
 
 .pso-capped-score {
