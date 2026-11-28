@@ -871,4 +871,39 @@ public class StandingsControllerTests
 			Assert.Equal("A1 Thousand Oaks: Mallord", model.ChampionPrintDisplay);
 		}
 	}
+
+	[Fact]
+	public void ResolvePsoLeader_HandlesInProgressTiesAndOutrightChampionsCleanly()
+	{
+		var pool = new Pool { Id = 1, Name = "C" };
+		var t1 = new Team { Id = 17, PoolId = 1, Pool = pool, TeamNumber = 1, Name = "Quartz Hill: Pikkel" };
+		var t2 = new Team { Id = 20, PoolId = 1, Pool = pool, TeamNumber = 4, Name = "Newbury Park: Cassaro" };
+		var teamsById = new Dictionary<int, Team> { [17] = t1, [20] = t2 };
+
+		// Mid-tournament tie at top on both GF and GA -> no single leader reported
+		var inProgressTie = new PsoStandingsResult
+		{
+			IsFinal = false,
+			Standings =
+			[
+				new PsoStandingDto { Rank = 1, TeamId = 17, TeamDesignation = "C1", TeamName = "Quartz Hill: Pikkel", TotalPkGoalsFor = 4, TotalPkGoalsAgainst = 2, RoundsCompleted = 1 },
+				new PsoStandingDto { Rank = 2, TeamId = 20, TeamDesignation = "C4", TeamName = "Newbury Park: Cassaro", TotalPkGoalsFor = 4, TotalPkGoalsAgainst = 2, RoundsCompleted = 1 },
+			],
+		};
+		Assert.Equal((null, null), StandingsController.ResolvePsoLeader(inProgressTie, teamsById));
+
+		// Final with outright champion -> returns champion
+		var finalChampion = new PsoStandingsResult
+		{
+			IsFinal = true,
+			WinnerTeamId = 17,
+			RequiresKftmTiebreaker = false,
+			Standings =
+			[
+				new PsoStandingDto { Rank = 1, TeamId = 17, TeamDesignation = "C1", TeamName = "Quartz Hill: Pikkel", TotalPkGoalsFor = 12, TotalPkGoalsAgainst = 9, RoundsCompleted = 3 },
+				new PsoStandingDto { Rank = 2, TeamId = 20, TeamDesignation = "C4", TeamName = "Newbury Park: Cassaro", TotalPkGoalsFor = 11, TotalPkGoalsAgainst = 8, RoundsCompleted = 3 },
+			],
+		};
+		Assert.Equal((17, "C1 Quartz Hill: Pikkel"), StandingsController.ResolvePsoLeader(finalChampion, teamsById));
+	}
 }

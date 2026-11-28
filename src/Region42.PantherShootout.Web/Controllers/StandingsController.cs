@@ -57,10 +57,13 @@ public class StandingsController : Controller
 		};
 	}
 
-	private static (int? LeaderTeamId, string? LeaderDisplay) ResolvePsoLeader(
+	public static (int? LeaderTeamId, string? LeaderDisplay) ResolvePsoLeader(
 		PsoStandingsResult psoResult,
 		IReadOnlyDictionary<int, Team> teamsById)
 	{
+		ArgumentNullException.ThrowIfNull(psoResult);
+		ArgumentNullException.ThrowIfNull(teamsById);
+
 		if (psoResult.WinnerTeamId is int winnerId && teamsById.TryGetValue(winnerId, out var winner))
 		{
 			return (winnerId, $"{winner.Code} {winner.Name}");
@@ -77,6 +80,11 @@ public class StandingsController : Controller
 
 	private static bool HasTopPsoTie(PsoStandingsResult psoResult)
 	{
+		if (psoResult.RequiresKftmTiebreaker)
+		{
+			return true;
+		}
+
 		if (psoResult.Standings.Count < 2)
 		{
 			return false;
@@ -86,7 +94,7 @@ public class StandingsController : Controller
 		var second = psoResult.Standings[1];
 		return first.TotalPkGoalsFor == second.TotalPkGoalsFor &&
 			first.TotalPkGoalsAgainst == second.TotalPkGoalsAgainst &&
-			psoResult.TiedTeamIdsForKftm.Contains(first.TeamId);
+			!psoResult.WinnerTeamId.HasValue;
 	}
 
 	public static string FormatPrintTeam(Team? team)

@@ -153,16 +153,19 @@ public class PsoStandingsCalculatorTests
 		var pool = CreatePool(1, "A");
 		var teams = CreateTeams(pool, 2);
 
-		// Equal GF and equal GA to force KFTM:
+		// Equal GF and equal GA across all 3 required rounds to force KFTM:
 		var rounds = new List<ShootoutRound>
 		{
 			Complete(1, 1, teams[0].Id, teams[1].Id, 2, 1), // T1: +2 / +1; T2: +1 / +2
-			Complete(2, 2, teams[0].Id, teams[1].Id, 1, 2), // T1: +1 / +2; T2: +2 / +1 → both 3 for, 3 against
+			Complete(2, 2, teams[0].Id, teams[1].Id, 1, 2), // T1: +1 / +2; T2: +2 / +1
+			Complete(3, 3, teams[0].Id, teams[1].Id, 3, 3), // both 6 for, 6 against (3/3 done)
 		};
 
 		var without = PsoStandingsCalculator.Calculate(division, teams, rounds);
+		Assert.True(without.IsFinal);
 		Assert.True(without.RequiresKftmTiebreaker);
 		Assert.Null(without.WinnerTeamId);
+		Assert.Equal([teams[0].Id, teams[1].Id], without.TiedTeamIdsForKftm);
 
 		var overrides = new List<TiebreakerOverride>
 		{
@@ -178,7 +181,117 @@ public class PsoStandingsCalculatorTests
 
 		var with = PsoStandingsCalculator.Calculate(division, teams, rounds, overrides);
 		Assert.Equal(teams[1].Id, with.Standings[0].TeamId);
+		Assert.Equal(teams[1].Id, with.WinnerTeamId);
 		Assert.False(with.RequiresKftmTiebreaker);
+		Assert.Empty(with.TiedTeamIdsForKftm);
+	}
+
+	[Fact]
+	public void Calculate_WhenTopTeamLeadsOutrightAndSecondPlaceTeamsTie_CrownsWinnerWithoutKftm()
+	{
+		// Mirrors 10U Boys: #1 leads outright (12 GF), while #2 and #3 share identical (PK GF, PK GA).
+		var division = CreateDivision(DivisionSize.Four);
+		var pool = CreatePool(1, "C");
+		var teams = CreateTeams(pool, 4);
+
+		var rounds = new List<ShootoutRound>
+		{
+			Complete(1, 1, teams[0].Id, teams[3].Id, homePk: 4, awayPk: 2), // T1: 4/2, T4: 2/4
+			Complete(2, 1, teams[1].Id, teams[2].Id, homePk: 3, awayPk: 3), // T2: 3/3, T3: 3/3
+			Complete(3, 2, teams[0].Id, teams[1].Id, homePk: 4, awayPk: 4), // T1: 8/6, T2: 7/7
+			Complete(4, 2, teams[2].Id, teams[3].Id, homePk: 4, awayPk: 4), // T3: 7/7, T4: 6/8
+			Complete(5, 3, teams[0].Id, teams[2].Id, homePk: 4, awayPk: 4), // T1: 12/10, T3: 11/11
+			Complete(6, 3, teams[1].Id, teams[3].Id, homePk: 4, awayPk: 4), // T2: 11/11, T4: 10/12
+		};
+
+		var result = PsoStandingsCalculator.Calculate(division, teams, rounds);
+
+		Assert.True(result.IsFinal);
+		Assert.Equal(teams[0].Id, result.Standings[0].TeamId);
+		Assert.Equal(12, result.Standings[0].TotalPkGoalsFor);
+		Assert.Equal(teams[0].Id, result.WinnerTeamId);
+		Assert.Equal(11, result.Standings[1].TotalPkGoalsFor);
+		Assert.Equal(11, result.Standings[2].TotalPkGoalsFor);
+		Assert.Equal(11, result.Standings[1].TotalPkGoalsAgainst);
+		Assert.Equal(11, result.Standings[2].TotalPkGoalsAgainst);
+		Assert.False(result.RequiresKftmTiebreaker);
+		Assert.Empty(result.TiedTeamIdsForKftm);
+	}
+
+	[Fact]
+	public void Calculate_WhenTopTeamsTieAndLowerTeamsAlsoTie_OnlyFlagsTopTiedTeamsForKftm()
+	{
+		var division = CreateDivision(DivisionSize.Four);
+		var pool = CreatePool(1, "A");
+		var teams = CreateTeams(pool, 4);
+
+		// T1 & T2 tie at 9 GF / 7 GA; T3 & T4 tie at 6 GF / 8 GA
+		var rounds = new List<ShootoutRound>
+		{
+			Complete(1, 1, teams[0].Id, teams[2].Id, 3, 2),
+			Complete(2, 1, teams[1].Id, teams[3].Id, 3, 2),
+			Complete(3, 2, teams[0].Id, teams[3].Id, 3, 2),
+			Complete(4, 2, teams[1].Id, teams[2].Id, 3, 2),
+			Complete(5, 3, teams[0].Id, teams[1].Id, 3, 3),
+			Complete(6, 3, teams[2].Id, teams[3].Id, 2, 2),
+		};
+
+		var result = PsoStandingsCalculator.Calculate(division, teams, rounds);
+
+		Assert.True(result.IsFinal);
+		Assert.True(result.RequiresKftmTiebreaker);
+		Assert.Null(result.WinnerTeamId);
+		Assert.Equal([teams[0].Id, teams[1].Id], result.TiedTeamIdsForKftm);
+	}
+
+	[Fact]
+	public void Calculate_ThreeWayTopTie_RemainsUnresolvedWhenTwoTeamsShareMaxKftmWins()
+	{
+		var division = CreateDivision(DivisionSize.Four);
+		var pool = CreatePool(1, "A");
+		var fourTeams = CreateTeams(pool, 4);
+
+		// T0, T1, T2 all finish at 9 GF / 6 GA; T3 finishes at 0 GF / 9 GA.
+		var fourRounds = new List<ShootoutRound>
+		{
+			Complete(1, 1, fourTeams[0].Id, fourTeams[1].Id, 3, 3),
+			Complete(2, 1, fourTeams[2].Id, fourTeams[3].Id, 3, 0),
+			Complete(3, 2, fourTeams[0].Id, fourTeams[2].Id, 3, 3),
+			Complete(4, 2, fourTeams[1].Id, fourTeams[3].Id, 3, 0),
+			Complete(5, 3, fourTeams[0].Id, fourTeams[3].Id, 3, 0),
+			Complete(6, 3, fourTeams[1].Id, fourTeams[2].Id, 3, 3),
+		};
+
+		var partialOverrides = new List<TiebreakerOverride>
+		{
+			new() { DivisionId = 1, Scope = TiebreakerScope.PsoStandings, TeamAId = fourTeams[0].Id, TeamBId = fourTeams[2].Id, WinningTeamId = fourTeams[0].Id },
+			new() { DivisionId = 1, Scope = TiebreakerScope.PsoStandings, TeamAId = fourTeams[1].Id, TeamBId = fourTeams[2].Id, WinningTeamId = fourTeams[1].Id },
+		};
+
+		var partial = PsoStandingsCalculator.Calculate(division, fourTeams, fourRounds, partialOverrides);
+		Assert.True(partial.IsFinal);
+		Assert.True(partial.RequiresKftmTiebreaker);
+		Assert.Null(partial.WinnerTeamId);
+		Assert.Equal([fourTeams[0].Id, fourTeams[1].Id], partial.TiedTeamIdsForKftm);
+	}
+
+	[Fact]
+	public void Calculate_WhenScheduleIncomplete_DoesNotRequireKftmEvenWhenTopTeamsTied()
+	{
+		var division = CreateDivision(DivisionSize.Four);
+		var pool = CreatePool(1, "A");
+		var teams = CreateTeams(pool, 2);
+		var rounds = new List<ShootoutRound>
+		{
+			Complete(1, 1, teams[0].Id, teams[1].Id, 2, 2),
+		};
+
+		var result = PsoStandingsCalculator.Calculate(division, teams, rounds);
+
+		Assert.False(result.IsFinal);
+		Assert.False(result.RequiresKftmTiebreaker);
+		Assert.Empty(result.TiedTeamIdsForKftm);
+		Assert.Null(result.WinnerTeamId);
 	}
 
 	[Fact]
@@ -191,6 +304,7 @@ public class PsoStandingsCalculatorTests
 		{
 			Complete(1, 1, teams[0].Id, teams[1].Id, 1, 1),
 			Complete(2, 2, teams[0].Id, teams[1].Id, 1, 1),
+			Complete(3, 3, teams[0].Id, teams[1].Id, 1, 1),
 		};
 		var overrides = new List<TiebreakerOverride>
 		{
@@ -205,6 +319,7 @@ public class PsoStandingsCalculatorTests
 		};
 
 		var result = PsoStandingsCalculator.Calculate(division, teams, rounds, overrides);
+		Assert.True(result.IsFinal);
 		Assert.True(result.RequiresKftmTiebreaker);
 	}
 

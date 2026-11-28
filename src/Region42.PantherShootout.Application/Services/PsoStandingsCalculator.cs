@@ -32,15 +32,15 @@ public static class PsoStandingsCalculator
 			.Select(team => CalculateTeamStanding(team, completedRounds, maxRounds, useFourthRoundCap))
 			.ToList();
 
-		var (sorted, requiresKftm, tiedTeamIds) = SortWithTiebreakers(rows, psoOverrides);
+		var isFinal = rows.Count > 0
+			&& rows.All(s => s.RoundsCompleted >= DivisionSizeRules.RequiredPsoMatchupsPerTeam);
+
+		var (sorted, requiresKftm, tiedTeamIds) = SortWithTiebreakers(rows, psoOverrides, isFinal);
 
 		for (var i = 0; i < sorted.Count; i++)
 		{
 			sorted[i].Rank = i + 1;
 		}
-
-		var isFinal = sorted.Count > 0
-			&& sorted.All(s => s.RoundsCompleted >= DivisionSizeRules.RequiredPsoMatchupsPerTeam);
 
 		return new PsoStandingsResult
 		{
@@ -131,19 +131,19 @@ public static class PsoStandingsCalculator
 
 	private static (List<PsoStandingDto> Sorted, bool RequiresKftm, List<int> TiedTeamIds) SortWithTiebreakers(
 		List<PsoStandingDto> rows,
-		IReadOnlyList<TiebreakerOverride> kftmOverrides)
+		IReadOnlyList<TiebreakerOverride> kftmOverrides,
+		bool isFinal)
 	{
 		var sorted = new List<PsoStandingDto>(rows.Count);
-		var signatureByTeamId = new Dictionary<int, (int GoalsFor, int GoalsAgainst)>();
+		var signatureGroups = rows
+			.GroupBy(r => (r.TotalPkGoalsFor, r.TotalPkGoalsAgainst))
+			.OrderByDescending(g => g.Key.TotalPkGoalsFor)
+			.ThenBy(g => g.Key.TotalPkGoalsAgainst)
+			.ToList();
 
-		foreach (var group in rows.GroupBy(r => r.TotalPkGoalsFor).OrderByDescending(g => g.Key))
+		foreach (var group in signatureGroups)
 		{
 			var groupTeams = group.ToList();
-			foreach (var team in groupTeams)
-			{
-				signatureByTeamId[team.TeamId] = (team.TotalPkGoalsFor, team.TotalPkGoalsAgainst);
-			}
-
 			if (groupTeams.Count == 1)
 			{
 				sorted.Add(groupTeams[0]);
@@ -152,8 +152,7 @@ public static class PsoStandingsCalculator
 
 			var tiedIds = groupTeams.Select(t => t.TeamId).ToList();
 			var ordered = groupTeams
-				.OrderBy(t => t.TotalPkGoalsAgainst)
-				.ThenByDescending(t => CountKftmWinsInGroup(t.TeamId, tiedIds, kftmOverrides))
+				.OrderByDescending(t => CountKftmWinsInGroup(t.TeamId, tiedIds, kftmOverrides))
 				.ThenBy(t => t.TeamDesignation, StringComparer.OrdinalIgnoreCase)
 				.ThenBy(t => t.TeamName, StringComparer.OrdinalIgnoreCase)
 				.ToList();
@@ -164,27 +163,29 @@ public static class PsoStandingsCalculator
 		var requiresKftm = false;
 		var tiedTeamIds = new List<int>();
 
-		var unresolved = sorted
-			.Select((team, index) => (Team: team, Rank: index + 1, Signature: signatureByTeamId[team.TeamId]))
-			.GroupBy(x => x.Signature)
-			.Where(g => g.Count() > 1);
-
-		foreach (var sigGroup in unresolved)
+		if (isFinal && signatureGroups.Count > 0)
 		{
-			var groupTeamIds = sigGroup.Select(x => x.Team.TeamId).ToList();
-			var kftmResolved = groupTeamIds
-				.Select(id => CountKftmWinsInGroup(id, groupTeamIds, kftmOverrides))
-				.Distinct()
-				.Count() > 1;
-
-			if (!kftmResolved)
+			var topGroup = signatureGroups[0].ToList();
+			if (topGroup.Count > 1)
 			{
-				requiresKftm = true;
-				tiedTeamIds.AddRange(groupTeamIds);
+				var topGroupIds = topGroup.Select(t => t.TeamId).ToList();
+				var winsByTeamId = topGroupIds.ToDictionary(
+					id => id,
+					id => CountKftmWinsInGroup(id, topGroupIds, kftmOverrides));
+				var maxWins = winsByTeamId.Values.Max();
+				var stillTiedTopIds = topGroupIds
+					.Where(id => winsByTeamId[id] == maxWins)
+					.ToList();
+
+				if (stillTiedTopIds.Count > 1)
+				{
+					requiresKftm = true;
+					tiedTeamIds = stillTiedTopIds;
+				}
 			}
 		}
 
-		return (sorted, requiresKftm, tiedTeamIds.Distinct().ToList());
+		return (sorted, requiresKftm, tiedTeamIds);
 	}
 
 	private static int CountKftmWinsInGroup(
