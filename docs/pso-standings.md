@@ -51,9 +51,12 @@ Tiebreakers:
 2. **KFTM** (`TiebreakerOverride` with `Scope = PsoStandings`) — independent of pool-play KFTM.
 3. Stable fallback: team designation, then name.
 
-When the division is final and two or more teams still share the same (goals for, goals against)
-signature without a differentiating PSO KFTM, `RequiresKftmTiebreaker` is set and `WinnerTeamId`
-stays null. Otherwise `WinnerTeamId` is the rank-1 team once `IsFinal` is true.
+When the division is final (`IsFinal == true`) and two or more teams are tied for **1st place** on
+the same `(TotalPkGoalsFor, TotalPkGoalsAgainst)` signature without a differentiating PSO KFTM
+winner, `RequiresKftmTiebreaker` is set, `TiedTeamIdsForKftm` lists those top-tied teams, and
+`WinnerTeamId` stays null. Ties strictly below 1st place (e.g., 2nd/3rd or 3rd/4th) do **not**
+trigger `RequiresKftmTiebreaker` or block `WinnerTeamId`, since PSO only crowns a single division
+winner. Otherwise `WinnerTeamId` is the rank-1 team once `IsFinal` is true.
 
 ---
 

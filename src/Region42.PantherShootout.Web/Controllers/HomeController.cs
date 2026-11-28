@@ -14,13 +14,16 @@ namespace Region42.PantherShootout.Web.Controllers;
 public class HomeController : Controller
 {
 	private readonly ITournamentYearService _tournamentYearService;
+	private readonly IPsoStandingsService _psoStandingsService;
 	private readonly ITournamentDataContext _dataContext;
 
 	public HomeController(
 		ITournamentYearService tournamentYearService,
+		IPsoStandingsService psoStandingsService,
 		ITournamentDataContext dataContext)
 	{
 		_tournamentYearService = tournamentYearService ?? throw new ArgumentNullException(nameof(tournamentYearService));
+		_psoStandingsService = psoStandingsService ?? throw new ArgumentNullException(nameof(psoStandingsService));
 		_dataContext = dataContext ?? throw new ArgumentNullException(nameof(dataContext));
 	}
 
@@ -54,7 +57,8 @@ public class HomeController : Controller
 		foreach (var summary in divisionSummaries)
 		{
 			await _dataContext.LoadDivisionDataAsync(summary.Id, cancellationToken);
-			cards.Add(BuildDivisionCard(summary, preferredKey));
+			var psoResult = await _psoStandingsService.CalculateForDivisionAsync(summary.Id, cancellationToken);
+			cards.Add(BuildDivisionCard(summary, psoResult, preferredKey));
 		}
 
 		return View(new HomeLandingViewModel
@@ -66,23 +70,10 @@ public class HomeController : Controller
 		});
 	}
 
-	[AllowAnonymous]
-	public IActionResult Privacy()
-	{
-		return View();
-	}
-
-	[AllowAnonymous]
-	[ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-	public IActionResult Error()
-	{
-		return View(new ErrorViewModel
-		{
-			RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier,
-		});
-	}
-
-	private DivisionHubCardViewModel BuildDivisionCard(DivisionSummaryDto summary, string? preferredKey)
+	private DivisionHubCardViewModel BuildDivisionCard(
+		DivisionSummaryDto summary,
+		PsoStandingsResult psoResult,
+		string? preferredKey)
 	{
 		var teamsById = _dataContext.Teams.ToDictionary(t => t.Id);
 		var poolGames = _dataContext.PoolPlayGames.Where(g => g.DivisionId == summary.Id).ToList();
@@ -99,24 +90,8 @@ public class HomeController : Controller
 			championDisplay = FormatTeamShortDisplay(champTeam);
 		}
 
-		string? psoLeaderDisplay = null;
-		var isPsoFinal = false;
-		if (snapshot?.PsoStandings is { Teams.Count: > 0 } pso)
-		{
-			isPsoFinal = pso.IsFinal;
-			if (pso.WinnerTeamId is int psoWinnerId && teamsById.TryGetValue(psoWinnerId, out var psoWinner))
-			{
-				psoLeaderDisplay = FormatTeamShortDisplay(psoWinner);
-			}
-			else if (pso.Teams.Any(t => t.RoundsCompleted > 0))
-			{
-				var leaderId = pso.Teams.OrderBy(t => t.Rank).First().TeamId;
-				if (teamsById.TryGetValue(leaderId, out var leaderTeam))
-				{
-					psoLeaderDisplay = FormatTeamShortDisplay(leaderTeam);
-				}
-			}
-		}
+		var (_, psoLeaderDisplay) = StandingsController.ResolvePsoLeader(psoResult, teamsById);
+		var isPsoFinal = psoResult.IsFinal && !psoResult.RequiresKftmTiebreaker;
 
 		var allPoolsFinal = snapshot is not null &&
 			snapshot.Pools.Count > 0 &&
@@ -174,5 +149,21 @@ public class HomeController : Controller
 	{
 		var code = team.Code;
 		return string.IsNullOrWhiteSpace(code) ? team.Name : $"{code} {team.Name}";
+	}
+
+	[AllowAnonymous]
+	public IActionResult Privacy()
+	{
+		return View();
+	}
+
+	[AllowAnonymous]
+	[ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+	public IActionResult Error()
+	{
+		return View(new ErrorViewModel
+		{
+			RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier,
+		});
 	}
 }

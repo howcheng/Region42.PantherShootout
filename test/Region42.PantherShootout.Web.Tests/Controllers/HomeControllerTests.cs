@@ -37,6 +37,20 @@ public class HomeControllerTests
 		var pool = new Pool { Id = 1, DivisionId = 11, Name = "A" };
 		var champTeam = new Team { Id = 50, PoolId = 1, Pool = pool, TeamNumber = 1, RegionName = "Newbury Park", CoachName = "Oakman" };
 
+		var psoService = new Mock<IPsoStandingsService>(MockBehavior.Strict);
+		psoService.Setup(p => p.CalculateForDivisionAsync(10, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new PsoStandingsResult { DivisionId = 10, DivisionName = "10U Girls" });
+		psoService.Setup(p => p.CalculateForDivisionAsync(11, It.IsAny<CancellationToken>()))
+			.ReturnsAsync(new PsoStandingsResult
+			{
+				DivisionId = 11,
+				DivisionName = "12U Boys",
+				IsFinal = true,
+				WinnerTeamId = 50,
+				RequiresKftmTiebreaker = false,
+				Standings = [new PsoStandingDto { Rank = 1, TeamId = 50, TeamDesignation = "A1", TeamName = "Newbury Park: Oakman", TotalPkGoalsFor = 12, TotalPkGoalsAgainst = 6, RoundsCompleted = 3 }],
+			});
+
 		var dataContext = new Mock<ITournamentDataContext>(MockBehavior.Strict);
 		dataContext.Setup(c => c.LoadDivisionDataAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 		dataContext.SetupGet(c => c.Teams).Returns([champTeam]);
@@ -51,7 +65,7 @@ public class HomeControllerTests
 		var httpContext = new DefaultHttpContext();
 		httpContext.Request.Headers.Cookie = $"{DivisionPreferenceCookieHelper.CookieName}=12u-boys";
 
-		var controller = new HomeController(yearService.Object, dataContext.Object)
+		var controller = new HomeController(yearService.Object, psoService.Object, dataContext.Object)
 		{
 			ControllerContext = new ControllerContext { HttpContext = httpContext },
 		};
@@ -64,5 +78,7 @@ public class HomeControllerTests
 		Assert.NotNull(model.PreferredDivision);
 		Assert.Equal("12u-boys", model.PreferredDivision!.DivisionKey);
 		Assert.Equal("A1 Newbury Park: Oakman", model.PreferredDivision.ChampionTeamDisplay);
+		Assert.Equal("A1 Newbury Park: Oakman", model.PreferredDivision.PsoLeaderDisplay);
+		Assert.True(model.PreferredDivision.IsPsoFinal);
 	}
 }

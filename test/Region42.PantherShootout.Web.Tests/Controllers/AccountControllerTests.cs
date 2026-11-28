@@ -81,6 +81,7 @@ public class AccountControllerTests
 	{
 		var controller = new HomeController(
 			Mock.Of<Region42.PantherShootout.Application.Interfaces.ITournamentYearService>(),
+			Mock.Of<Region42.PantherShootout.Application.Interfaces.IPsoStandingsService>(),
 			Mock.Of<Region42.PantherShootout.Domain.Interfaces.ITournamentDataContext>())
 		{
 			ControllerContext = new ControllerContext
