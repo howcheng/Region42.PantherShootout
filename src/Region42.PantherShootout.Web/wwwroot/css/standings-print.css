@@ -347,10 +347,6 @@
   border-color: #842029;
 }
 
-.print-flag.flag-kftm {
-  background-color: #e9ecef;
-}
-
 /* Games Table Column Proportions */
 .print-games-table .col-game-rnd {
   width: 5.5%;
@@ -391,11 +387,11 @@
 }
 
 .print-elimination-table.elim-no-pso .col-elim-team {
-  width: 25.25%;
+  width: 26%;
 }
 
 .print-elimination-table.elim-no-pso .col-elim-score {
-  width: 14%;
+  width: 12.5%;
   white-space: nowrap;
 }
 
@@ -412,11 +408,11 @@
 }
 
 .print-elimination-table.elim-with-pso .col-elim-team {
-  width: 18%;
+  width: 18.75%;
 }
 
 .print-elimination-table.elim-with-pso .col-elim-score {
-  width: 14%;
+  width: 12.5%;
   white-space: nowrap;
 }
 

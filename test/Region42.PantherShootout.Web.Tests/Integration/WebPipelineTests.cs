@@ -460,7 +460,7 @@ public sealed partial class WebPipelineTests : IDisposable
 		Assert.Contains("Championship", printHtml);
 		Assert.Contains("A1: Mallord (9)", printHtml);
 		Assert.Contains("B1: Furniss (9)", printHtml);
-		Assert.Contains("KFTM 4–3", printHtml);
+		Assert.Contains("1 (4)–1 (3)", printHtml);
 		Assert.Contains("Scan QR for pool scores", printHtml);
 
 		foreach (Match scriptTag in ScriptTagRegex().Matches(printHtml))

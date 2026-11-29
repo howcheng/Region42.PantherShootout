@@ -508,10 +508,13 @@
 												<td class="col-elim-score text-center tabular-nums">
 													@if (elim.HasScore)
 													{
-														<span class="game-score-value">@elim.HomeGoals &ndash; @elim.AwayGoals</span>
 														@if (elim.HasKftmScore)
 														{
-															<span class="print-flag flag-kftm ms-1">KFTM @elim.HomeKftmPkGoals&ndash;@elim.AwayKftmPkGoals</span>
+															<span class="game-score-value">@elim.HomeGoals (@elim.HomeKftmPkGoals)&ndash;@elim.AwayGoals (@elim.AwayKftmPkGoals)</span>
+														}
+														else
+														{
+															<span class="game-score-value">@elim.HomeGoals &ndash; @elim.AwayGoals</span>
 														}
 														@if (elim.IsForfeit)
 														{

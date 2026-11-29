@@ -385,7 +385,12 @@ public class EliminationPrintGameViewModel
 
 	public bool HasScore => HomeGoals.HasValue && AwayGoals.HasValue;
 
-	public bool HasKftmScore => HomeKftmPkGoals.HasValue && AwayKftmPkGoals.HasValue;
+	public bool HasKftmScore =>
+		HasScore &&
+		HomeGoals == AwayGoals &&
+		HomeKftmPkGoals.HasValue &&
+		AwayKftmPkGoals.HasValue &&
+		HomeKftmPkGoals != AwayKftmPkGoals;
 
 	public bool HasPsoScore => HomePkGoals.HasValue && AwayPkGoals.HasValue;
 
