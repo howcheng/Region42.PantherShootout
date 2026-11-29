@@ -420,13 +420,7 @@
 							<div class="sheet-section js-sheet-elim-games @(sheet.ShowEliminationByDefault ? string.Empty : "d-none")">
 								<div class="sheet-section-heading">
 									<span>Elimination &amp; Placement Games</span>
-									@if (!string.IsNullOrWhiteSpace(Model.ChampionPrintDisplay))
-									{
-										<span class="sheet-inline-note">
-											<span class="print-flag flag-champ me-1">CHAMP</span>@Model.ChampionPrintDisplay &bull; Scan QR for pool scores
-										</span>
-									}
-									else if (Model.RequiresCrossPoolKftmTiebreaker)
+									@if (Model.RequiresCrossPoolKftmTiebreaker)
 									{
 										<span class="sheet-inline-note">Cross-pool KFTM needed to seed &bull; Scan QR for pool scores</span>
 									}
@@ -499,10 +493,6 @@
 												<td class="col-elim-team @(elim.IsHomeWinner ? "team-winner" : "") @(!elim.IsHomeSeeded ? "team-unseeded" : "")">
 													<div class="game-team-inner">
 														<span class="team-name-text">@elim.HomePrintName</span>
-														@if (elim.IsChampionshipSlot && elim.IsHomeWinner)
-														{
-															<span class="print-flag flag-champ">CHAMP</span>
-														}
 													</div>
 												</td>
 												<td class="col-elim-score text-center tabular-nums">
@@ -529,10 +519,6 @@
 												<td class="col-elim-team @(elim.IsAwayWinner ? "team-winner" : "") @(!elim.IsAwaySeeded ? "team-unseeded" : "")">
 													<div class="game-team-inner">
 														<span class="team-name-text">@elim.AwayPrintName</span>
-														@if (elim.IsChampionshipSlot && elim.IsAwayWinner)
-														{
-															<span class="print-flag flag-champ">CHAMP</span>
-														}
 													</div>
 												</td>
 												@if (Model.HasEliminationPso)
@@ -568,6 +554,12 @@
 										}
 									</tbody>
 								</table>
+								@if (!string.IsNullOrWhiteSpace(Model.ChampionPrintDisplay))
+								{
+									<div class="sheet-champion-callout">
+										<strong>Division Champion:</strong> @Model.ChampionPrintDisplay
+									</div>
+								}
 							</div>
 						}
 					</div>

@@ -427,7 +427,7 @@ public sealed partial class WebPipelineTests : IDisposable
 			var sf1 = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Semifinal1, Location = "Field 1", HomeSourceDescription = "Pool A 1st place", AwaySourceDescription = "Pool B 2nd place", HomeGoals = 2, AwayGoals = 1 };
 			var sf2 = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Semifinal2, Location = "Field 2", HomeSourceDescription = "Pool B 1st place", AwaySourceDescription = "Pool A 2nd place", HomeGoals = 1, AwayGoals = 1, HomePkGoals = 4, AwayPkGoals = 3 };
 			var third = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.ThirdPlace, Location = "Field 2", HomeSourceDescription = "Loser Semifinal 1", AwaySourceDescription = "Loser Semifinal 2" };
-			var finalGame = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Championship, Location = "Field 1", HomeSourceDescription = "Winner Semifinal 1", AwaySourceDescription = "Winner Semifinal 2" };
+			var finalGame = new ChampionshipGame { DivisionId = division.Id, Slot = BracketSlot.Championship, Location = "Field 1", HomeSourceDescription = "Winner Semifinal 1", AwaySourceDescription = "Winner Semifinal 2", HomeGoals = 3, AwayGoals = 2 };
 			dataContext.Add(consol);
 			dataContext.Add(sf1);
 			dataContext.Add(sf2);
@@ -462,6 +462,9 @@ public sealed partial class WebPipelineTests : IDisposable
 		Assert.Contains("B1: Furniss (9)", printHtml);
 		Assert.Contains("1 (4)–1 (3)", printHtml);
 		Assert.Contains("Scan QR for pool scores", printHtml);
+		Assert.Contains("Division Champion:", printHtml);
+		Assert.Contains("A1 Thousand Oaks: Mallord", printHtml);
+		Assert.DoesNotContain("flag-champ", printHtml, StringComparison.OrdinalIgnoreCase);
 
 		foreach (Match scriptTag in ScriptTagRegex().Matches(printHtml))
 		{

@@ -440,6 +440,13 @@
   color: #343a40;
 }
 
+.sheet-champion-callout {
+  margin-top: 0.08in;
+  font-size: 1rem;
+  line-height: 1.25;
+  color: #000;
+}
+
 .pso-capped-score {
   text-decoration: line-through;
   opacity: 0.65;
